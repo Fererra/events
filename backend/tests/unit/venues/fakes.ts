@@ -70,6 +70,16 @@ export class FakeVenueEventsChecker implements IVenueEventsChecker {
   async hasScheduledEvents(venueId: string) {
     return this.busyVenues.has(venueId);
   }
+
+  private readonly allocated = new Map<string, number>();
+
+  setAllocated(venueId: string, tickets: number) {
+    this.allocated.set(venueId, tickets);
+  }
+
+  async maxAllocatedTickets(venueId: string) {
+    return this.allocated.get(venueId) ?? 0;
+  }
 }
 
 export const immediateUow: IUnitOfWork = {
@@ -94,6 +104,7 @@ export class SequentialIds implements IIdGenerator {
 export function fakeVenueDeps() {
   return {
     venues: new InMemoryVenueRepository(),
+    events: new FakeVenueEventsChecker(),
     uow: immediateUow,
     clock: new FixedClock(),
     ids: new SequentialIds(),

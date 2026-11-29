@@ -28,6 +28,18 @@ export interface TicketReader {
   /** Row lock (`FOR UPDATE`) inside a UnitOfWork — prevents ticket overselling (ES-23). */
   findByIdForUpdate(ticketTypeId: string): Promise<TicketInfo | null>;
   findByIds(ids: readonly string[]): Promise<Map<string, TicketInfo>>;
+  /** Sum of ticket limits per event (events without tickets are absent). */
+  sumLimitsByEvents(eventIds: readonly string[]): Promise<Map<string, number>>;
+}
+
+/** Public cross-module command: removes all ticket types of an event (used on event deletion). */
+export interface TicketCleaner {
+  deleteByEvent(eventId: string): Promise<void>;
+}
+
+export function createTicketCleaner(db: DbExecutorProvider): TicketCleaner {
+  const repo = new DrizzleTicketTypeRepository(db);
+  return { deleteByEvent: (eventId: string) => repo.deleteByEvent(eventId) };
 }
 
 /** Public cross-module reader over ticket_types (joins the active UoW transaction). */
@@ -49,6 +61,7 @@ export function createTicketReader(db: DbExecutorProvider): TicketReader {
 
   return {
     hasAnyForEvent: (eventId: string) => repo.hasAnyForEvent(eventId),
+    sumLimitsByEvents: (eventIds: readonly string[]) => repo.sumLimitsByEvents(eventIds),
     async findByIdForUpdate(ticketTypeId: string): Promise<TicketInfo | null> {
       const ticket = await repo.findByIdForUpdate(ticketTypeId);
       return ticket ? toInfo(ticket) : null;

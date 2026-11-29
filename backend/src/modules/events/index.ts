@@ -16,7 +16,7 @@ export type { EventDto } from './application/event-dto.js';
 export type { PaginatedEventsDto } from './application/queries/list-events.js';
 export type { EventStatus } from './domain/event.js';
 export { EVENT_STATUSES } from './domain/event.js';
-export type { EventCancelled } from './domain/event-events.js';
+export type { EventCancelled, EventDeleted } from './domain/event-events.js';
 export type {
   FinishableEvent,
   IEventLifecycleRepository,
@@ -60,6 +60,8 @@ export function createEventCatalogReader(db: DbExecutorProvider): EventCatalogRe
 
 export interface VenueEventsChecker {
   hasScheduledEvents(venueId: string): Promise<boolean>;
+  /** Ids of IN_PLANNING / ACTIVE events at the venue. */
+  listScheduledEventIds(venueId: string): Promise<string[]>;
 }
 
 /** Public cross-module check used by Venues before deleting a venue (ES-16). */
@@ -67,6 +69,7 @@ export function createVenueEventsChecker(db: DbExecutorProvider): VenueEventsChe
   const repo = new DrizzleEventRepository(db);
   return {
     hasScheduledEvents: (venueId: string) => repo.hasScheduledForVenue(venueId),
+    listScheduledEventIds: (venueId: string) => repo.listScheduledIdsForVenue(venueId),
   };
 }
 

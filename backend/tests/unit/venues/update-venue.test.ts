@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { UpdateVenueUseCase } from '../../../src/modules/venues/application/use-cases/update-venue.js';
-import { VenueAddressAlreadyTakenError } from '../../../src/modules/venues/domain/errors.js';
+import {
+  VenueAddressAlreadyTakenError,
+  VenueCapacityBelowAllocatedTicketsError,
+} from '../../../src/modules/venues/domain/errors.js';
 import { Venue } from '../../../src/modules/venues/domain/venue.js';
 import { NotFoundError, ValidationError } from '../../../src/shared/domain/errors.js';
 import { fakeVenueDeps } from './fakes.js';
@@ -24,9 +27,25 @@ describe('UpdateVenueUseCase', () => {
     });
     await deps.venues.add(v1);
     await deps.venues.add(v2);
-    const useCase = new UpdateVenueUseCase(deps.venues, deps.uow);
+    const useCase = new UpdateVenueUseCase(deps.venues, deps.events, deps.uow);
     return { deps, useCase };
   };
+
+  it('rejects shrinking capacity below tickets allocated on scheduled events (BUG-05)', async () => {
+    const { deps, useCase } = await build();
+    deps.events.setAllocated('v-1', 250);
+    await expect(useCase.execute({ id: 'v-1', capacity: 200 })).rejects.toBeInstanceOf(
+      VenueCapacityBelowAllocatedTicketsError,
+    );
+    expect((await deps.venues.findById('v-1'))?.capacity).toBe(300);
+  });
+
+  it('allows shrinking capacity down to the allocated amount and growing freely', async () => {
+    const { deps, useCase } = await build();
+    deps.events.setAllocated('v-1', 250);
+    expect((await useCase.execute({ id: 'v-1', capacity: 250 })).capacity).toBe(250);
+    expect((await useCase.execute({ id: 'v-1', capacity: 1000 })).capacity).toBe(1000);
+  });
 
   it('partially updates name, capacity, and address while keeping unchanged fields', async () => {
     const { useCase } = await build();

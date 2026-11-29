@@ -61,6 +61,24 @@ export class DrizzleTicketTypeRepository implements ITicketTypeRepository {
     return row !== undefined;
   }
 
+  async sumLimitsByEvents(eventIds: readonly string[]): Promise<Map<string, number>> {
+    if (eventIds.length === 0) return new Map();
+    const rows = await this.db
+      .executor()
+      .select({
+        eventId: ticketTypes.eventId,
+        total: sql<number>`coalesce(sum(${ticketTypes.limit}), 0)::int`,
+      })
+      .from(ticketTypes)
+      .where(inArray(ticketTypes.eventId, [...eventIds]))
+      .groupBy(ticketTypes.eventId);
+    return new Map(rows.map((r) => [r.eventId, Number(r.total)]));
+  }
+
+  async deleteByEvent(eventId: string): Promise<void> {
+    await this.db.executor().delete(ticketTypes).where(eq(ticketTypes.eventId, eventId));
+  }
+
   async sumLimitsByEvent(eventId: string): Promise<number> {
     const [row] = await this.db
       .executor()

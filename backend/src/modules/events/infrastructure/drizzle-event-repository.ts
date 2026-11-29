@@ -101,6 +101,15 @@ export class DrizzleEventRepository implements IEventRepository {
     return row !== undefined;
   }
 
+  async listScheduledIdsForVenue(venueId: string): Promise<string[]> {
+    const rows = await this.db
+      .executor()
+      .select({ id: events.id })
+      .from(events)
+      .where(and(eq(events.venueId, venueId), inArray(events.status, ['IN_PLANNING', 'ACTIVE'])));
+    return rows.map((r) => r.id);
+  }
+
   async add(event: Event): Promise<void> {
     await this.db.executor().insert(events).values({
       id: event.id,
