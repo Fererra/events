@@ -6,7 +6,6 @@ export {
   register,
   logout,
   fetchMe,
-  USE_AUTH_MOCK,
   type RegisterInput,
 } from './api/auth.api';
 export {

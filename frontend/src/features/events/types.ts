@@ -35,14 +35,14 @@ export function isTerminalEventStatus(status: EventStatus): boolean {
   return status === 'FINISHED' || status === 'CANCELLED';
 }
 
+/** Event as returned by GET /events and GET /events/:id (ES-19). */
 export interface EventItem {
-  id: number;
-  name: string;
-  ownerId: string;
+  id: string;
+  title: string;
   description: string;
-  startTimestamp: string;
-  endTimestamp: string;
-  organisator: string;
+  startsAt: string;
+  endsAt: string;
+  organizer: string;
   venueId: string;
   status: EventStatus;
   createdAt: string;
@@ -52,12 +52,12 @@ export interface EventWithVenue extends EventItem {
   venue: Venue | null;
 }
 
+/** POST /events body (ES-18). New events always start as IN_PLANNING. */
 export interface EventInput {
-  name: string;
+  title: string;
   description: string;
-  startTimestamp: string;
-  endTimestamp: string;
-  organisator: string;
+  startsAt: string;
+  endsAt: string;
+  organizer: string;
   venueId: string;
-  status?: EventStatus;
 }

@@ -114,7 +114,7 @@ export function EventsListPage() {
                 >
                   <div className="entity-card__head">
                     <h2 className="entity-card__title">
-                      <Link to={`/events/${event.id}`}>{event.name}</Link>
+                      <Link to={`/events/${event.id}`}>{event.title}</Link>
                     </h2>
                     <EventStatusBadge status={event.status} />
                   </div>
@@ -125,7 +125,7 @@ export function EventsListPage() {
                         <ClockIcon size={16} />
                         <span className="sr-only">When</span>
                       </dt>
-                      <dd>{formatDateRange(event.startTimestamp, event.endTimestamp)}</dd>
+                      <dd>{formatDateRange(event.startsAt, event.endsAt)}</dd>
                     </div>
                     <div>
                       <dt title="Venue">
@@ -148,7 +148,7 @@ export function EventsListPage() {
                         <OrganizerIcon size={16} />
                         <span className="sr-only">Organizer</span>
                       </dt>
-                      <dd>by {event.organisator}</dd>
+                      <dd>by {event.organizer}</dd>
                     </div>
                   </dl>
 

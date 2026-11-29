@@ -8,7 +8,6 @@ import { formatPrice } from '../../../shared/utils/format';
 import { EventStatusBadge, isTerminalEventStatus, type EventWithVenue } from '../../events';
 import {
   createEventTicket,
-  deleteEventTicket,
   fetchEventTickets,
   type CreateTicketTypeInput,
   type TicketType,
@@ -52,17 +51,7 @@ function validateTicketForm(values: TicketFormValues): FieldErrors<TicketFormVal
   return errors;
 }
 
-function TicketTypesList({
-  tickets,
-  busy,
-  deletingTicketId,
-  onDelete,
-}: {
-  tickets: TicketType[];
-  busy: boolean;
-  deletingTicketId: number | null;
-  onDelete: (ticket: TicketType) => void;
-}) {
+function TicketTypesList({ tickets }: { tickets: TicketType[] }) {
   if (tickets.length === 0) {
     return <p className="notice">No ticket types configured for this event yet.</p>;
   }
@@ -71,7 +60,6 @@ function TicketTypesList({
     <div className="ticket-admin-list">
       {tickets.map((ticket) => {
         const sold = ticket.limit - ticket.remaining;
-        const isDeletingThis = deletingTicketId === ticket.id;
         return (
           <div key={ticket.id} className="ticket-admin-row">
             <div className="ticket-admin-row__info">
@@ -82,19 +70,6 @@ function TicketTypesList({
             </div>
             <div className="ticket-admin-row__right">
               <span className="ticket-admin-row__price">{formatPrice(ticket.price)}</span>
-              <button
-                type="button"
-                className="btn btn--danger-outline btn--sm"
-                disabled={busy}
-                onClick={() => onDelete(ticket)}
-                title={
-                  sold > 0
-                    ? 'Cannot remove a ticket type that already has registrations'
-                    : 'Remove ticket type'
-                }
-              >
-                {isDeletingThis ? 'Removing…' : 'Remove'}
-              </button>
             </div>
           </div>
         );
@@ -113,7 +88,7 @@ function AddTicketTypeForm({
   onAdd,
   onClose,
 }: {
-  eventId: number;
+  eventId: string;
   busy: boolean;
   submitting: boolean;
   actionError: unknown;
@@ -205,11 +180,10 @@ export function EventTicketsModal({
   const [tickets, setTickets] = useState<TicketType[] | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [deletingTicketId, setDeletingTicketId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  const loadTickets = useCallback(async (eventId: number, signal?: AbortSignal) => {
+  const loadTickets = useCallback(async (eventId: string, signal?: AbortSignal) => {
     const items = await fetchEventTickets(eventId, signal);
     setTickets(items);
   }, []);
@@ -230,7 +204,7 @@ export function EventTicketsModal({
     return () => controller.abort();
   }, [open, event, loadTickets]);
 
-  const busy = submitting || deletingTicketId !== null;
+  const busy = submitting;
   const clearFeedback = useCallback(() => {
     setActionError(null);
     setSuccessMessage(null);
@@ -261,28 +235,11 @@ export function EventTicketsModal({
     }
   };
 
-  const handleDeleteTicket = async (ticket: TicketType) => {
-    if (busy) return;
-    setDeletingTicketId(ticket.id);
-    clearFeedback();
-
-    try {
-      await deleteEventTicket(event.id, ticket.id);
-      await loadTickets(event.id);
-      setSuccessMessage(`Ticket type "${ticket.type}" removed.`);
-      onChanged();
-    } catch (err) {
-      setActionError(err);
-    } finally {
-      setDeletingTicketId(null);
-    }
-  };
-
   return (
     <Modal open={open} titleId={titleId} wide busy={busy} initialFocusRef={closeButtonRef} onClose={onClose}>
       <div className="dialog__header">
         <h2 id={titleId} className="dialog__title">
-          Tickets · {event.name}
+          Tickets · {event.title}
         </h2>
         <EventStatusBadge status={event.status} />
       </div>
@@ -306,12 +263,7 @@ export function EventTicketsModal({
       )}
 
       {tickets && (
-        <TicketTypesList
-          tickets={tickets}
-          busy={busy}
-          deletingTicketId={deletingTicketId}
-          onDelete={handleDeleteTicket}
-        />
+        <TicketTypesList tickets={tickets} />
       )}
 
       <div className="ticket-admin-form">

@@ -29,17 +29,20 @@ function validateVenueForm(values: VenueFormValues): FieldErrors<VenueFormValues
 
   if (!name) {
     errors.name = 'Enter a venue name.';
-  } else if (name.length > 120) {
-    errors.name = 'Venue name must be at most 120 characters.';
+  } else if (name.length > 200) {
+    errors.name = 'Venue name must be at most 200 characters.';
   }
 
   if (!address) {
     errors.address = 'Enter a venue address.';
-  } else if (address.length > 200) {
-    errors.address = 'Venue address must be at most 200 characters.';
+  } else if (address.length > 300) {
+    errors.address = 'Venue address must be at most 300 characters.';
   }
 
-  if (cap) {
+  // Capacity is required by the specification (F7) and the API.
+  if (!cap) {
+    errors.capacity = 'Enter the venue capacity.';
+  } else {
     const parsed = Number(cap);
     if (!Number.isInteger(parsed) || parsed < 1) {
       errors.capacity = 'Capacity must be a positive whole number.';
@@ -129,7 +132,7 @@ export function VenueFormModal({ open, venue, onClose, onSaved }: VenueFormModal
           type="number"
           min="1"
           step="1"
-          placeholder="Leave blank if unlimited or unspecified"
+          placeholder="e.g. 300"
           invalid={!!serverFields.capacity}
           {...form.bind('capacity')}
         />

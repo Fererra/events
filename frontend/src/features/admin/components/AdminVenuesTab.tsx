@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../../../shared/components/ConfirmDialog';
 import { ErrorMessage } from '../../../shared/components/ErrorMessage';
 import { formatCapacity } from '../../../shared/utils/format';
-import { fetchScheduledEventCountsByVenue } from '../../events';
+import { countEventsByVenue, fetchAllEvents } from '../../events';
 import { deleteVenue, fetchAllVenues, type Venue } from '../../venues';
 import { VenueFormModal } from './VenueFormModal';
 
@@ -25,12 +25,12 @@ export function AdminVenuesTab({ onDataChanged }: AdminVenuesTabProps) {
   const [deleteError, setDeleteError] = useState<unknown>(null);
 
   const loadVenuesData = useCallback(async (signal?: AbortSignal) => {
-    const [allVenues, counts] = await Promise.all([
+    const [allVenues, allEvents] = await Promise.all([
       fetchAllVenues(signal),
-      fetchScheduledEventCountsByVenue(signal),
+      fetchAllEvents(signal),
     ]);
     setVenues(allVenues);
-    setScheduledCounts(counts);
+    setScheduledCounts(countEventsByVenue(allEvents).scheduled);
   }, []);
 
   useEffect(() => {

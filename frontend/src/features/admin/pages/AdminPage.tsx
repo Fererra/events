@@ -32,7 +32,7 @@ export function AdminPage() {
       const [events, venues, registrations] = await Promise.all([
         fetchAllEvents(signal),
         fetchAllVenues(signal),
-        fetchAllRegistrations(signal),
+        fetchAllRegistrations({}, signal),
       ]);
       setSummary({
         eventsCount: events.length,

@@ -5,7 +5,7 @@ import { MapPinIcon } from '../../../shared/components/Icons';
 import { Pagination, parsePageParam } from '../../../shared/components/Pagination';
 import type { PaginatedResponse } from '../../../shared/api/types';
 import { formatCapacity } from '../../../shared/utils/format';
-import { fetchEventCountsByVenue } from '../../events';
+import { countEventsByVenue, fetchAllEvents } from '../../events';
 import { fetchVenues } from '../api/venues.api';
 import type { Venue } from '../types';
 
@@ -25,11 +25,11 @@ export function VenuesListPage() {
 
     Promise.all([
       fetchVenues({ page, limit: PAGE_LIMIT }, controller.signal),
-      fetchEventCountsByVenue(controller.signal),
+      fetchAllEvents(controller.signal),
     ])
-      .then(([venuesPage, counts]) => {
+      .then(([venuesPage, events]) => {
         setData(venuesPage);
-        setEventCounts(counts);
+        setEventCounts(countEventsByVenue(events).total);
       })
       .catch((e) => {
         if (e instanceof DOMException && e.name === 'AbortError') return;

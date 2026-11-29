@@ -1,15 +1,14 @@
-import { assertNotAborted } from '../../../shared/api/mock-helpers';
-import { requireAdminUser } from '../../auth/store/auth.store';
+import { api } from '../../../shared/api/client';
+import { query } from '../../../shared/api/http';
 import type { EventAnalyticsItem, FetchEventAnalyticsParams } from '../types';
-import { getMockEventAnalytics } from './analytics.mock';
 
-// Mock implementation of GET /analytics/events?from&to&status until
-// backend events and registrations modules are connected.
-export async function fetchEventAnalytics(
+/** GET /analytics/events?from&to&status — admin only (ES-28). */
+export function fetchEventAnalytics(
   params: FetchEventAnalyticsParams = {},
   signal?: AbortSignal,
 ): Promise<EventAnalyticsItem[]> {
-  assertNotAborted(signal);
-  requireAdminUser();
-  return getMockEventAnalytics(params);
+  return api<EventAnalyticsItem[]>(
+    `/analytics/events${query({ from: params.from, to: params.to, status: params.status })}`,
+    { signal },
+  );
 }

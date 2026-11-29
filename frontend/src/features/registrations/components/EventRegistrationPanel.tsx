@@ -9,7 +9,7 @@ import { fetchEventTickets, registerForEvent } from '../api/registrations.api';
 import type { EventRegistration, TicketType } from '../types';
 
 interface Props {
-  eventId: number;
+  eventId: string;
   eventStatus: EventStatus;
 }
 
@@ -32,14 +32,9 @@ function getClosedNotice(status: EventStatus): string | null {
   }
 }
 
-function pickInitialTicketId(tickets: TicketType[], queryTicket: string | null): number | null {
+function pickInitialTicketId(tickets: TicketType[], queryTicket: string | null): string | null {
   if (tickets.length === 0) return null;
-  if (queryTicket) {
-    const parsed = Number(queryTicket);
-    if (Number.isInteger(parsed) && tickets.some((t) => t.id === parsed)) {
-      return parsed;
-    }
-  }
+  if (queryTicket && tickets.some((t) => t.id === queryTicket)) return queryTicket;
   const available = tickets.find((t) => t.remaining > 0);
   return (available ?? tickets[0]).id;
 }
@@ -109,7 +104,7 @@ function RegistrationSuccessBanner({ confirmation }: { confirmation: Registratio
           {confirmation.ticketType} ({formatPrice(confirmation.price)})
         </dd>
         <dt>Registered at</dt>
-        <dd>{formatDateTime(confirmation.registration.registrationTimestamp)}</dd>
+        <dd>{formatDateTime(confirmation.registration.registeredAt)}</dd>
         <dt>Confirmation ID</dt>
         <dd className="registration-summary__id">{confirmation.registration.id}</dd>
       </dl>
@@ -129,7 +124,7 @@ export function EventRegistrationPanel({ eventId, eventStatus }: Props) {
 
   const [tickets, setTickets] = useState<TicketType[] | null>(null);
   const [ticketsError, setTicketsError] = useState<unknown>(null);
-  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [lastRegistration, setLastRegistration] = useState<RegistrationConfirmation | null>(null);
@@ -161,7 +156,7 @@ export function EventRegistrationPanel({ eventId, eventStatus }: Props) {
   const buildLoginReturnPath = (): string => {
     const params = new URLSearchParams(location.search);
     if (selectedTicketId !== null) {
-      params.set('ticket', String(selectedTicketId));
+      params.set('ticket', selectedTicketId);
     }
     const qs = params.toString();
     return `${location.pathname}${qs ? `?${qs}` : ''}${location.hash}`;

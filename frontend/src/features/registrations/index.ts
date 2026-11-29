@@ -6,7 +6,6 @@ export {
   fetchMyRegistrations,
   cancelRegistration,
   createEventTicket,
-  deleteEventTicket,
   fetchAllRegistrations,
   fetchTicketSummariesByEvent,
 } from './api/registrations.api';

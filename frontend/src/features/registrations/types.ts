@@ -2,23 +2,28 @@ import type { EventStatus } from '../events/types';
 
 export type RegistrationStatus = 'ACTIVE' | 'CANCELLED';
 
+/** GET /events/:id/tickets item (ES-22). */
 export interface TicketType {
-  id: number;
-  eventId: number;
+  id: string;
+  eventId: string;
   type: string;
   limit: number;
   price: number;
   remaining: number;
+  createdAt: string;
 }
 
+/** POST /events/:eventId/registrations response (ES-23). */
 export interface EventRegistration {
   id: string;
   userId: string;
-  ticketId: number;
+  eventId: string;
+  ticketTypeId: string;
   status: RegistrationStatus;
-  registrationTimestamp: string;
+  registeredAt: string;
 }
 
+/** GET /me/registrations item (ES-26). */
 export interface MyRegistration {
   id: string;
   event: {
@@ -42,7 +47,10 @@ export interface CreateTicketTypeInput {
   price: number;
 }
 
+/** GET /admin/registrations item (ES-25). */
 export interface AdminRegistration extends MyRegistration {
+  event: MyRegistration['event'] & { status: EventStatus };
+  ticket: MyRegistration['ticket'] & { id: string };
   user: {
     id: string;
     fullName: string;

@@ -102,12 +102,18 @@ test.describe('Cross-browser rendering, responsiveness and page load performance
   });
 
   test('enforces role-based UI access between regular user and admin routes', async ({ page }) => {
+    // A fresh regular account on the live API (mocks were removed, BUG-01).
+    const email = `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+    const password = 'ui-test-password';
+    const created = await page.request.post('/api/auth/register', {
+      data: { surname: 'Test', name: 'User', phone: '+380501234567', email, password },
+    });
+    expect(created.status()).toBe(201);
+
     await page.goto('/login', { waitUntil: 'networkidle' });
-
-    const demoUserBtn = page.getByRole('button', { name: 'Sign in as demo user' });
-    test.skip(!(await demoUserBtn.isVisible()), 'Demo auth buttons disabled in live API mode');
-
-    await demoUserBtn.click();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/events$/);
 
     await page.goto('/profile', { waitUntil: 'networkidle' });

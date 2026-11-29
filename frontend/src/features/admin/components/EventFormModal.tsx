@@ -4,74 +4,66 @@ import { ErrorMessage } from '../../../shared/components/ErrorMessage';
 import { Modal } from '../../../shared/components/Modal';
 import { TextField } from '../../../shared/components/TextField';
 import { useForm, type FieldErrors } from '../../../shared/hooks/useForm';
-import {
-  createEvent,
-  updateEvent,
-  type EventStatus,
-  type EventWithVenue,
-} from '../../events';
+import { createEvent, type EventWithVenue } from '../../events';
 import type { Venue } from '../../venues';
-import { fromDateTimeLocalValue, toDateTimeLocalValue } from '../utils/datetime';
+import { fromDateTimeLocalValue } from '../utils/datetime';
 
 interface EventFormModalProps {
   open: boolean;
-  event: EventWithVenue | null;
   venues: Venue[];
   onClose: () => void;
-  onSaved: (event: EventWithVenue, isEdit: boolean) => void;
+  onSaved: (event: EventWithVenue) => void;
 }
 
 type EventFormValues = {
-  name: string;
-  organisator: string;
+  title: string;
+  organizer: string;
   venueId: string;
-  status: 'IN_PLANNING' | 'ACTIVE';
-  startTimestamp: string;
-  endTimestamp: string;
+  startsAt: string;
+  endsAt: string;
   description: string;
 };
 
 const EMPTY_VALUES: EventFormValues = {
-  name: '',
-  organisator: '',
+  title: '',
+  organizer: '',
   venueId: '',
-  status: 'IN_PLANNING',
-  startTimestamp: '',
-  endTimestamp: '',
+  startsAt: '',
+  endsAt: '',
   description: '',
 };
 
 function validateEventForm(values: EventFormValues): FieldErrors<EventFormValues> {
   const errors: FieldErrors<EventFormValues> = {};
-  const name = values.name.trim();
-  const organisator = values.organisator.trim();
+  const title = values.title.trim();
+  const organizer = values.organizer.trim();
   const description = values.description.trim();
 
-  if (!name) {
-    errors.name = 'Enter an event name.';
-  } else if (name.length > 150) {
-    errors.name = 'Event name must be at most 150 characters.';
+  if (!title) {
+    errors.title = 'Enter an event title.';
+  } else if (title.length > 150) {
+    errors.title = 'Event title must be at most 150 characters.';
   }
 
-  if (!organisator) {
-    errors.organisator = 'Enter an organizer name.';
-  } else if (organisator.length > 120) {
-    errors.organisator = 'Organizer name must be at most 120 characters.';
+  if (!organizer) {
+    errors.organizer = 'Enter an organizer name.';
+  } else if (organizer.length > 120) {
+    errors.organizer = 'Organizer name must be at most 120 characters.';
   }
 
   if (!values.venueId) {
     errors.venueId = 'Select a venue.';
   }
 
-  const startIso = fromDateTimeLocalValue(values.startTimestamp);
-  const endIso = fromDateTimeLocalValue(values.endTimestamp);
+  const startIso = fromDateTimeLocalValue(values.startsAt);
+  const endIso = fromDateTimeLocalValue(values.endsAt);
   if (!startIso) {
-    errors.startTimestamp = 'Enter a valid start date and time.';
+    errors.startsAt = 'Enter a valid start date and time.';
   }
   if (!endIso) {
-    errors.endTimestamp = 'Enter a valid end date and time.';
+    errors.endsAt = 'Enter a valid end date and time.';
   } else if (startIso && Date.parse(endIso) <= Date.parse(startIso)) {
-    errors.endTimestamp = 'End date and time must be later than start date and time.';
+    errors.endsAt = 'End date and time must be later than start date and time.';
   }
 
   if (!description) {
@@ -83,13 +75,13 @@ function validateEventForm(values: EventFormValues): FieldErrors<EventFormValues
   return errors;
 }
 
-function getInitialStatus(status?: EventStatus): 'IN_PLANNING' | 'ACTIVE' {
-  return status === 'ACTIVE' ? 'ACTIVE' : 'IN_PLANNING';
-}
-
+/**
+ * Create-event dialog (ES-18). Events are always created IN_PLANNING; they are
+ * published from the events list once at least one ticket type exists (ES-20).
+ * Editing events is not part of the specification, so there is no edit mode.
+ */
 export function EventFormModal({
   open,
-  event,
   venues,
   onClose,
   onSaved,
@@ -98,7 +90,6 @@ export function EventFormModal({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const defaultVenueIdRef = useRef(venues[0]?.id ?? '');
   defaultVenueIdRef.current = venues[0]?.id ?? '';
-  const isEdit = event !== null;
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -109,50 +100,31 @@ export function EventFormModal({
 
   useEffect(() => {
     if (!open) return;
-    reset({
-      name: event?.name ?? '',
-      organisator: event?.organisator ?? '',
-      venueId: event?.venueId ?? defaultVenueIdRef.current,
-      status: getInitialStatus(event?.status),
-      startTimestamp: event ? toDateTimeLocalValue(event.startTimestamp) : '',
-      endTimestamp: event ? toDateTimeLocalValue(event.endTimestamp) : '',
-      description: event?.description ?? '',
-    });
+    reset({ ...EMPTY_VALUES, venueId: defaultVenueIdRef.current });
     setError(null);
-  }, [open, event, reset]);
+  }, [open, reset]);
 
   const serverFields = fieldErrors(error);
   const { error: venueError, ...venueControl } = form.bind('venueId');
-  const { error: _statusError, ...statusControl } = form.bind('status');
   const { error: descriptionError, ...descriptionControl } = form.bind('description');
 
   const onSubmit = form.submit(async (values) => {
     if (busy) return;
-    const startTimestamp = fromDateTimeLocalValue(values.startTimestamp);
-    const endTimestamp = fromDateTimeLocalValue(values.endTimestamp);
+    const startsAt = fromDateTimeLocalValue(values.startsAt);
+    const endsAt = fromDateTimeLocalValue(values.endsAt);
 
     setBusy(true);
     setError(null);
     try {
-      const saved = isEdit
-        ? await updateEvent(event.id, {
-            name: values.name,
-            organisator: values.organisator,
-            venueId: values.venueId,
-            startTimestamp,
-            endTimestamp,
-            description: values.description,
-          })
-        : await createEvent({
-            name: values.name,
-            organisator: values.organisator,
-            venueId: values.venueId,
-            status: values.status as 'IN_PLANNING' | 'ACTIVE',
-            startTimestamp,
-            endTimestamp,
-            description: values.description,
-          });
-      onSaved(saved, isEdit);
+      const saved = await createEvent({
+        title: values.title,
+        organizer: values.organizer,
+        venueId: values.venueId,
+        startsAt,
+        endsAt,
+        description: values.description,
+      });
+      onSaved(saved);
     } catch (err) {
       setError(err);
     } finally {
@@ -164,7 +136,7 @@ export function EventFormModal({
     <Modal open={open} titleId={titleId} wide busy={busy} initialFocusRef={nameInputRef} onClose={onClose}>
       <div className="dialog__header">
         <h2 id={titleId} className="dialog__title">
-          {isEdit ? 'Edit event' : 'Create event'}
+          Create event
         </h2>
       </div>
 
@@ -182,16 +154,16 @@ export function EventFormModal({
           inputRef={nameInputRef}
           label="Event title"
           placeholder="e.g. KPI Software Engineering Summit 2026"
-          invalid={!!serverFields.name}
-          {...form.bind('name')}
+          invalid={!!serverFields.title}
+          {...form.bind('title')}
         />
 
         <TextField
-          id="event-organisator"
+          id="event-organizer"
           label="Organizer"
           placeholder="e.g. KPI Student Council"
-          invalid={!!serverFields.organisator}
-          {...form.bind('organisator')}
+          invalid={!!serverFields.organizer}
+          {...form.bind('organizer')}
         />
 
         <div className="field-row">
@@ -217,15 +189,6 @@ export function EventFormModal({
             )}
           </div>
 
-          {!isEdit && (
-            <div className="field">
-              <label htmlFor="event-status">Initial status</label>
-              <select id="event-status" {...statusControl}>
-                <option value="IN_PLANNING">In planning</option>
-                <option value="ACTIVE">Active</option>
-              </select>
-            </div>
-          )}
         </div>
 
         <div className="field-row">
@@ -233,15 +196,15 @@ export function EventFormModal({
             id="event-start"
             label="Starts at"
             type="datetime-local"
-            invalid={!!serverFields.startTimestamp}
-            {...form.bind('startTimestamp')}
+            invalid={!!serverFields.startsAt}
+            {...form.bind('startsAt')}
           />
           <TextField
             id="event-end"
             label="Ends at"
             type="datetime-local"
-            invalid={!!serverFields.endTimestamp}
-            {...form.bind('endTimestamp')}
+            invalid={!!serverFields.endsAt}
+            {...form.bind('endsAt')}
           />
         </div>
 
@@ -266,7 +229,7 @@ export function EventFormModal({
             Cancel
           </button>
           <button type="submit" className="btn" disabled={busy || venues.length === 0}>
-            {busy ? 'Saving…' : isEdit ? 'Save changes' : 'Create event'}
+            {busy ? 'Saving…' : 'Create event'}
           </button>
         </div>
       </form>
