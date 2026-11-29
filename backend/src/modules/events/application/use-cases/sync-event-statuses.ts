@@ -13,8 +13,12 @@ export interface Clock {
 
 /**
  * Command (background): moves ACTIVE events whose end time has passed to FINISHED.
- * Idempotent — a second run finds nothing to do. Each event is finished in its
- * own transaction, so one broken event does not block the others.
+ * Idempotent — a second run finds nothing to do.
+ *
+ * Selection (`FOR UPDATE SKIP LOCKED`) and saving happen in ONE transaction, so the
+ * row locks are held until COMMIT and a concurrent admin cancel cannot be
+ * overwritten (BUG-07). A domain error on one event (rejected transition) is
+ * counted as failed and does not block the others.
  */
 export class SyncEventStatusesUseCase {
   constructor(
@@ -25,21 +29,23 @@ export class SyncEventStatusesUseCase {
 
   async execute(): Promise<SyncEventStatusesResult> {
     const now = this.clock.now();
-    const candidates = await this.events.findActiveEndedBefore(now);
 
-    let finished = 0;
-    let failed = 0;
-    for (const candidate of candidates) {
-      try {
-        await this.uow.run(async () => {
-          candidate.finish(now);
-          await this.events.save(candidate);
-        });
+    return this.uow.run(async () => {
+      const candidates = await this.events.findActiveEndedBefore(now); // locked until COMMIT
+
+      let finished = 0;
+      let failed = 0;
+      for (const candidate of candidates) {
+        try {
+          candidate.finish(now); // pure domain check, no DB side effects on failure
+        } catch {
+          failed++;
+          continue;
+        }
+        await this.events.save(candidate);
         finished++;
-      } catch {
-        failed++;
       }
-    }
-    return { finished, failed };
+      return { finished, failed };
+    });
   }
 }
