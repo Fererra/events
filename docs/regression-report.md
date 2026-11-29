@@ -121,7 +121,7 @@
 | Покриття бекенду | V8 | **98.6%** рядків / **95.2%** гілок / **98.3%** функцій | ✅ (поріг 90% / 85%) |
 | API E2E на PostgreSQL 17 | CI job «API E2E» | 4 файли · 25 тестів | ✅ |
 | Розгортання та безпека nginx | CI job «Docker Compose smoke test» | `/`, `/api/health`, `/api/health/db`, реєстрація, вхід адміна, 5 захисних заголовків, `429` на `/api/auth/login`, лише порт 443 | ✅ |
-| Кросбраузерні UI-тести на **інтегрованій** системі | Playwright у CI job «Docker Compose smoke test» проти `https://localhost:8443` (SPA → API → PostgreSQL), Chromium / Firefox / WebKit × desktop / mobile | 6 проєктів; тестові дані створюються через API | див. артефакт `playwright-report` поточного прогону CI |
+| Кросбраузерні UI-тести на **інтегрованій** системі | Playwright у CI job «Docker Compose smoke test» проти `https://localhost:8443` (SPA → API → PostgreSQL), Chromium / Firefox / WebKit × desktop / mobile | 6 проєктів · **60/60** тестів (53 с), тестові дані створюються через API | ✅ ([PR #34](https://github.com/Fererra/events/pull/34), артефакт `playwright-report`) |
 | Наскрізний ручний сценарій | Vite + бекенд на PGlite, вбудований браузер | див. нижче | ✅ |
 
 ### Наскрізний сценарій на реальному API
