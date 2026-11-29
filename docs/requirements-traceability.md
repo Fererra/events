@@ -4,7 +4,7 @@
 
 **Статуси:** ✅ реалізовано й покрито тестами · 🟡 частково (бекенд готовий, частина залежить від інших модулів або не перевірена на реальному середовищі) · ⏳ не реалізовано (картка іншого учасника).
 
-> Стан на 2026-11-27. Компонентні API-тести працюють на PGlite (швидкий запуск без Docker), а контур API E2E (`npm run test:e2e`, `ES-37`…`ES-40`), навантажувальні тести `k6` (`ES-41`) і кросбраузерні/Lighthouse тести (`ES-42`) перевіряють систему на реальному PostgreSQL 17, Docker Compose та браузерних рушіях Chromium, Firefox і WebKit. Повний регресійний звіт і реєстр дефектів — у [regression-report.md](regression-report.md).
+> Стан на 2026-11-29 (після усунення `BUG-01`…`BUG-08`). Компонентні API-тести працюють на PGlite (швидкий запуск без Docker), а контур API E2E (`npm run test:e2e`, `ES-37`…`ES-40`), навантажувальні тести `k6` (`ES-41`) і кросбраузерні/Lighthouse тести (`ES-42`) перевіряють систему на реальному PostgreSQL 17, Docker Compose та браузерних рушіях Chromium, Firefox і WebKit. Повний регресійний звіт і реєстр дефектів — у [regression-report.md](regression-report.md).
 
 ## Функціональні вимоги
 
@@ -21,8 +21,8 @@
 | F9 | Перегляд переліку та деталей локацій усіма | ES-14, ES-39 | `TC-VEN-04`, `TC-VEN-05` | ✅ | `GET /venues?page&limit`, `GET /venues/:id` (публічні) — `ListVenuesQuery`, `GetVenueQuery` | `integration/venues-read.test.ts` (5 тестів); `unit/venues/venue-queries.test.ts`; `e2e/venues-and-events.e2e.test.ts` |
 | F10 | Заборона видалення локації із запланованими подіями | ES-16, ES-39 | `TC-VEN-07`, `TC-VEN-08` | ✅ | `DELETE /venues/:id` (`AdminGuard`), перевірка через порт `IVenueEventsChecker` над `events/index.ts` → `409 VENUE_HAS_EVENTS` | `integration/venues-delete.test.ts` (4 тести); `unit/venues/delete-venue.test.ts`; `e2e/venues-and-events.e2e.test.ts` |
 | F11 | Редагування локації адміністратором | ES-15, ES-39 | `TC-VEN-06` | ✅ | `PATCH /venues/:id` (`AdminGuard`) — `UpdateVenueUseCase`, перевірка унікальності адреси *(див. `BUG-05` у `regression-report.md`)* | `integration/venues-update.test.ts` (6 тестів); `unit/venues/update-venue.test.ts`; `e2e/venues-and-events.e2e.test.ts` |
-| F12 | Користувач скасовує власну реєстрацію | ES-24, ES-40 | `TC-REG-06`, `TC-REG-07` | ✅ | `DELETE /registrations/:id` (`JwtGuard`) — `CancelRegistrationUseCase`, повернення місця у ліміт, `RegistrationCancelled` (`owner`) | `integration/registrations-cancel.test.ts`; `unit/registrations/cancel-registration.test.ts`; `e2e/concurrency-oversell.e2e.test.ts` |
-| F13 | Адмін скасовує реєстрацію будь-якого користувача | ES-25, ES-40 | `TC-REG-08` | ✅ | `DELETE /registrations/:id` (роль `admin`) та `DELETE /admin/registrations/:id` (`AdminGuard`), `RegistrationCancelled` (`admin`) *(для UI потрібен `GET`-список — `BUG-04`)* | `integration/registrations-cancel.test.ts`; `unit/registrations/cancel-registration.test.ts`; `e2e/concurrency-oversell.e2e.test.ts` |
+| F12 | Користувач скасовує власну реєстрацію | ES-24, ES-40 | `TC-REG-06`, `TC-REG-07` | ✅ | `DELETE /registrations/:id` (`JwtGuard`) — `CancelRegistrationUseCase`, повернення місця у ліміт, `RegistrationCancelled` (`owner`) | `integration/registrations-cancel.test.ts`; `integration/registrations-admin-list.test.ts`; `unit/registrations/cancel-registration.test.ts`; `e2e/concurrency-oversell.e2e.test.ts` |
+| F13 | Адмін скасовує реєстрацію будь-якого користувача | ES-25, ES-40 | `TC-REG-08` | ✅ | `DELETE /registrations/:id` (роль `admin`) та `DELETE /admin/registrations/:id` (`AdminGuard`), `RegistrationCancelled` (`admin`); перелік реєстрацій усіх користувачів для вибору — `GET /admin/registrations?eventId&status` (`BUG-04`, PR #30) | `integration/registrations-cancel.test.ts`; `integration/registrations-admin-list.test.ts`; `unit/registrations/cancel-registration.test.ts`; `e2e/concurrency-oversell.e2e.test.ts` |
 | F14 | Адмін створює подію | ES-18, ES-39 | `TC-EVT-01`, `TC-EVT-02` | ✅ | `POST /events` (`AdminGuard`) — `Event` + `EventPeriod`, перевірка локації через `IVenueLookup` над `venues/index.ts` | `integration/events-create.test.ts` (5 тестів); `unit/events/event.test.ts`, `create-event.test.ts`; `e2e/venues-and-events.e2e.test.ts` |
 | F15 | Перелік подій для авторизованих і гостей | ES-19, ES-39 | `TC-EVT-03`, `TC-EVT-04` | ✅ | `GET /events?page&limit&venueId&status`, `GET /events/:id` (публічні) — `ListEventsQuery`, `GetEventQuery` | `integration/events-read.test.ts` (4 тести); `unit/events/event-queries.test.ts`; `e2e/venues-and-events.e2e.test.ts` |
 | F16 | Статус події, який змінює адмін | ES-06, ES-17, ES-20, ES-39 | `TC-EVT-05`…`TC-EVT-10` | ✅ | `Event` state machine (`publish`, `cancel`, `finish`, `delete`); `PATCH /events/:id/status` та `DELETE /events/:id` (`AdminGuard`); `EventCancelled` → Analytics; cron `SyncEventStatusesUseCase` | `integration/events-status.test.ts`, `events-lifecycle.test.ts`; `unit/events/*`; `e2e/venues-and-events.e2e.test.ts` (повна матриця переходів + cron на PostgreSQL 17) |
@@ -34,7 +34,7 @@
 | F22 | Перегляд власних реєстрацій | ES-26, ES-23, ES-40 | `TC-REG-09` | ✅ | `GET /me/registrations` — `ListMyRegistrationsQuery` + живий `DrizzleMyRegistrationsReadModel` (batch-читачі `events/index.ts` і `tickets/index.ts`) | `integration/my-registrations.test.ts`; `integration/registrations-*.test.ts`; `e2e/concurrency-oversell.e2e.test.ts` |
 | F23 | Автоматична статистика по події (кількість, скасування, остання активність) | ES-27, ES-20, ES-23, ES-24, ES-25 | `TC-ANL-01`, `TC-ANL-04` | ✅ | `EventStatsProjector` → `event_stats`, живі доменні події `RegistrationCreated`, `RegistrationCancelled`, `EventCancelled` | `unit/analytics/event-stats.test.ts`; `integration/analytics-projector.test.ts`; `e2e/venues-and-events.e2e.test.ts`, `e2e/concurrency-oversell.e2e.test.ts` |
 | F24 | Адмін переглядає аналітику відвідуваності | ES-28, ES-19, ES-39 | `TC-ANL-02`, `TC-ANL-03` | ✅ | `GET /analytics/events?from&to&status` (`AdminGuard`) + живий адаптер `EventsModuleCatalog` над `events/index.ts` | `integration/analytics-view.test.ts` (6 тестів); `e2e/venues-and-events.e2e.test.ts` |
-| F25 | Зрозумілі повідомлення про помилки у веб-інтерфейсі | ES-30…34, ES-42 | `TC-ERR-01`, `TC-ERR-02` | 🟡 | бекенд: уніфіковане тіло `{ code, message, details }` та повний довідник у `docs/api-errors.md`; UI перевірено у Playwright, потребує узгодження 4+ кодів після інтеграції (`BUG-03`) | `unit/error-handler.test.ts` (8 тестів); `tests/ui/ui-compatibility.spec.ts` (клієнтська валідація + `403 FORBIDDEN`) |
+| F25 | Зрозумілі повідомлення про помилки у веб-інтерфейсі | ES-30…34, ES-42 | `TC-ERR-01`, `TC-ERR-02` | ✅ | бекенд: уніфіковане тіло `{ code, message, details }` та повний довідник у `docs/api-errors.md`; фронтенд (`shared/api/errors.ts`) має текст для кожного коду бекенду та `429` (`BUG-03`, PR #33) | `unit/error-handler.test.ts` (8 тестів); `tests/ui/ui-compatibility.spec.ts` (клієнтська валідація + `403 FORBIDDEN`) |
 
 ## Нефункціональні вимоги
 
@@ -59,31 +59,31 @@
 
 `npm run test:coverage` (Vitest + V8). HTML-звіт: `backend/coverage/index.html`.
 
-**Разом: 332 автотести (`247` unit/PGlite у 45 файлах + `25` PostgreSQL 17 E2E у 4 файлах + `60` Playwright UI у 6 конфігураціях), усі проходять.**
+**Разом: `260` unit/PGlite у 47 файлах + `25` PostgreSQL 17 E2E у 4 файлах + `60` Playwright UI у 6 конфігураціях — усі проходять.**
 
 | Метрика (backend V8) | Значення |
 |---|---|
-| Рядки / інструкції | 98.5% |
-| Гілки | 95.5% |
-| Функції | 98.2% |
+| Рядки / інструкції | 98.6% |
+| Гілки | 95.2% |
+| Функції | 98.3% |
 
 | Область | Рядки | Гілки | Функції |
 |---|---|---|---|
-| `auth` | 98.5% | 93.2% | 96.9% |
+| `auth` | 98.5% | 92.1% | 96.8% |
 | `venues` | 98.7% | 97.2% | 100.0% |
 | `events` | 99.6% | 98.8% | 100.0% |
-| `tickets` | 98.6% | 95.6% | 100.0% |
-| `registrations` | 99.1% | 96.8% | 100.0% |
-| `analytics` | 100.0% | 98.4% | 100.0% |
-| `shared` (UoW, шина подій, планувальник, помилки, конфіг) | 93.9% | 91.7% | 89.2% |
-| `app.ts` (composition root) | 90.6% | 75.0% | 100.0% |
+| `tickets` | 98.6% | 95.9% | 100.0% |
+| `registrations` | 99.3% | 95.7% | 100.0% |
+| `analytics` | 100.0% | 98.5% | 100.0% |
+| `shared` (UoW, шина подій, планувальник, помилки, конфіг) | 93.9% | 91.5% | 88.2% |
+| `app.ts` (composition root) | 92.5% | 77.8% | 100.0% |
 
 Зі звіту виключено файли без виконуваного коду: інтерфейси портів, контракти доменних подій, `server.ts` (точка входу). Усі 6 модулів повністю реалізовано без тимчасових заглушок.
 
 | Тип тестів | Файлів / Проєктів | Тестів | Що перевіряють |
 |---|---|---|---|
-| Юніт (`backend/tests/unit`) | 23 | 142 | доменні сутності, об'єкти-значення, стан-машина, use cases з фейковими портами, JWT, конфіг, обробник помилок, UoW, шина подій, планувальник |
-| Компонентні / API (`backend/tests/integration`) | 22 | 105 | HTTP-ендпоінти через `fastify.inject` з реальною схемою БД (PGlite): коди відповідей, JSON, права доступу, міжмодульна інтеграція |
+| Юніт (`backend/tests/unit`) | 23 | 147 | доменні сутності, об'єкти-значення, стан-машина, use cases з фейковими портами, JWT, конфіг, обробник помилок, UoW, шина подій, планувальник |
+| Компонентні / API (`backend/tests/integration`) | 24 | 113 | HTTP-ендпоінти через `fastify.inject` з реальною схемою БД (PGlite): коди відповідей, JSON, права доступу, міжмодульна інтеграція |
 | API E2E та конкурентність (`backend/tests/e2e`, `ES-37`…`ES-40`) | 4 | 25 | повні сценарії на реальному контейнері `postgres:17-alpine` (`pg.Pool`): RBAC по всіх 9 адмін-маршрутах, стан-машина подій, 30 паралельних запитів на 5 місць без overselling |
 | Навантажувальні (`tests/load/k6-api-load.js`, `ES-41`) | 1 сценарій | 1704 запити | `55.43 RPS` через Nginx TLS → Fastify → PostgreSQL 17, `p95 = 11.89 мс ≤ 300 мс` |
 | Кросбраузерні / UI (`tests/ui/`, `ES-42`) | 6 проєктів | 60 | Chromium 159, Firefox 159, WebKit 27.2 у `360px` / `768px` / `1440px` + Lighthouse (`100/100/100`, LCP `1.4 с`) |

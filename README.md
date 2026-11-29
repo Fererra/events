@@ -128,6 +128,8 @@ CI (GitHub Actions, `.github/workflows/ci.yml`) на кожен PR і push у `m
 
 [docs/test-plan.md](docs/test-plan.md) — стратегія тестування та повний каталог позитивних, негативних, граничних і конкурентних тест-кейсів (`TC-*`); передрелізний звіт регресії та реєстр дефектів — [docs/regression-report.md](docs/regression-report.md).
 
+[docs/recommendations.md](docs/recommendations.md) — слабкі місця системи та пріоритетні рекомендації щодо розширення функціональності, оптимізації та експлуатації (ЛР6).
+
 ## Команда
 
 | Учасник | Роль | Зона відповідальності |
