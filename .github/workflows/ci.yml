@@ -136,6 +136,22 @@ jobs:
           curl -fsSk -X POST https://localhost:8443/api/auth/login -H 'content-type: application/json' \
             -d '{"email":"admin@example.com","password":"change-me-admin"}' | grep -q accessToken
 
+      - name: Security headers and auth rate limiting (BUG-08)
+        run: |
+          headers=$(curl -sSkI https://localhost:8443/)
+          for h in strict-transport-security x-content-type-options x-frame-options content-security-policy referrer-policy; do
+            echo "$headers" | grep -qi "^$h:" || { echo "missing header: $h"; exit 1; }
+          done
+          # 30 rapid login attempts from one IP: the limiter must answer 429 at least once.
+          codes=$(for i in $(seq 1 30); do
+            curl -sk -o /dev/null -w '%{http_code}\n' -X POST https://localhost:8443/api/auth/login \
+              -H 'content-type: application/json' -d '{"email":"x@example.com","password":"wrong-pass"}' &
+          done; wait)
+          echo "$codes" | sort | uniq -c
+          echo "$codes" | grep -q '^429$'
+          # Non-auth API is not throttled.
+          curl -fsSk https://localhost:8443/api/health | grep -q '"ok"'
+
       - name: Only port 443 (8443 on the host) is published
         run: |
           docker compose ps --format '{{.Service}} {{.Ports}}'

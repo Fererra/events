@@ -7,6 +7,8 @@
 import type { AppConfig } from '../../shared/config/env.js';
 import type { AppModule } from '../../shared/module.js';
 import { createAuthContainer } from './auth.container.js';
+import type { DbExecutorProvider } from '../../shared/infrastructure/db/database.js';
+import { DrizzleUserDirectory, type UserSummary } from './infrastructure/drizzle-user-directory.js';
 import { JwtTokenService } from './infrastructure/jwt-token-service.js';
 import { registerAuthRoutes } from './presentation/auth.routes.js';
 import { createAuthGuards, type AuthGuards } from './presentation/guards.js';
@@ -23,6 +25,17 @@ export { currentUser } from './presentation/guards.js';
  */
 export function authGuards(config: AppConfig): AuthGuards {
   return createAuthGuards(new JwtTokenService(config.auth));
+}
+
+export type { UserSummary } from './infrastructure/drizzle-user-directory.js';
+
+export interface UserDirectory {
+  findByIds(ids: readonly string[]): Promise<Map<string, UserSummary>>;
+}
+
+/** Public cross-module batch lookup of users (id, e-mail, full name) — e.g. for admin views. */
+export function createUserDirectory(db: DbExecutorProvider): UserDirectory {
+  return new DrizzleUserDirectory(db);
 }
 
 export const authModule: AppModule = {

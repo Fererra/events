@@ -38,6 +38,17 @@ export class InMemoryRegistrationRepository implements IRegistrationRepository {
     return [...this.items.values()].some((r) => r.eventId === eventId);
   }
 
+  async listAll(filter: { eventId?: string; status?: 'ACTIVE' | 'CANCELLED' } = {}) {
+    return [...this.items.values()]
+      .filter(
+        (r) =>
+          (!filter.eventId || r.eventId === filter.eventId) &&
+          (!filter.status || r.status === filter.status),
+      )
+      .sort((a, b) => b.registeredAt.getTime() - a.registeredAt.getTime())
+      .map(clone);
+  }
+
   async countActiveByTicketType(ticketTypeId: string) {
     let total = 0;
     for (const r of this.items.values()) {

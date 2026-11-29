@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import type { DbExecutorProvider } from '../../../shared/infrastructure/db/database.js';
-import { Registration } from '../domain/registration.js';
+import { Registration, type RegistrationStatus } from '../domain/registration.js';
 import type { IRegistrationRepository } from '../domain/registration-repository.js';
 import { registrations, type RegistrationRow } from './registrations.schema.js';
 
@@ -34,6 +34,20 @@ export class DrizzleRegistrationRepository implements IRegistrationRepository {
       .select()
       .from(registrations)
       .where(eq(registrations.userId, userId))
+      .orderBy(desc(registrations.registeredAt));
+    return rows.map(toDomain);
+  }
+
+  async listAll(filter: { eventId?: string; status?: RegistrationStatus } = {}) {
+    const conditions = [
+      filter.eventId ? eq(registrations.eventId, filter.eventId) : undefined,
+      filter.status ? eq(registrations.status, filter.status) : undefined,
+    ].filter((c) => c !== undefined);
+    const rows = await this.db
+      .executor()
+      .select()
+      .from(registrations)
+      .where(conditions.length ? and(...conditions) : undefined)
       .orderBy(desc(registrations.registeredAt));
     return rows.map(toDomain);
   }

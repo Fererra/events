@@ -2,6 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { currentUser } from '../../auth/index.js';
 import type { RegistrationsContainer } from '../registrations.container.js';
 import {
+  adminRegistrationsQuerystring,
+  adminRegistrationsResponse,
+  type AdminRegistrationsQuerystring,
   createRegistrationBody,
   eventRegistrationParams,
   registrationIdParams,
@@ -50,6 +53,18 @@ export function registerRegistrationsRoutes(
       });
       return reply.code(204).send();
     },
+  );
+
+  app.get<{ Querystring: AdminRegistrationsQuerystring }>(
+    '/admin/registrations',
+    {
+      preHandler: registrations.guards.requireAdmin,
+      schema: {
+        querystring: adminRegistrationsQuerystring,
+        response: { 200: adminRegistrationsResponse },
+      },
+    },
+    async (request) => registrations.listAllRegistrations.execute(request.query),
   );
 
   app.delete<{ Params: RegistrationIdParams }>(
