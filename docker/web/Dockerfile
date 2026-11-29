@@ -12,6 +12,7 @@ RUN npm run build
 FROM nginx:1.27-alpine
 RUN apk add --no-cache openssl
 COPY docker/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY docker/web/gen-cert.sh /docker-entrypoint.d/05-gen-cert.sh
 RUN chmod +x /docker-entrypoint.d/05-gen-cert.sh
 COPY --from=spa /spa/dist /usr/share/nginx/html
