@@ -6,6 +6,7 @@ import { AnalyticsPage } from '../features/analytics';
 import { LoginPage, ProfilePage, RegisterPage } from '../features/auth';
 import { EventDetailsPage, EventsListPage } from '../features/events';
 import { HomePage } from '../features/home';
+import { NotificationsPage } from '../features/notifications';
 import { VenueDetailsPage, VenuesListPage } from '../features/venues';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
@@ -24,6 +25,7 @@ export function App() {
         </Route>
         <Route element={<RequireAuth />}>
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
         </Route>
         <Route element={<RequireAuth role="admin" />}>
           <Route path="admin" element={<AdminPage />} />
