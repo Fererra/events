@@ -59,7 +59,7 @@
 
 `npm run test:coverage` (Vitest + V8). HTML-звіт: `backend/coverage/index.html`.
 
-**Разом: `260` unit/PGlite у 47 файлах + `25` PostgreSQL 17 E2E у 4 файлах + `60` Playwright UI у 6 конфігураціях — усі проходять.**
+**Разом: `260` unit/PGlite у 47 файлах + `25` PostgreSQL 17 E2E у 4 файлах + `60` Playwright UI у 6 конфігураціях на інтегрованій системі (Docker Compose, PR #34) — усі проходять.**
 
 | Метрика (backend V8) | Значення |
 |---|---|
