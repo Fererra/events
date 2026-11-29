@@ -65,6 +65,16 @@ export class DrizzleRegistrationRepository implements IRegistrationRepository {
     return counts;
   }
 
+  async hasAnyForEvent(eventId: string): Promise<boolean> {
+    const [row] = await this.db
+      .executor()
+      .select({ id: registrations.id })
+      .from(registrations)
+      .where(eq(registrations.eventId, eventId))
+      .limit(1);
+    return row !== undefined;
+  }
+
   async add(registration: Registration): Promise<void> {
     await this.db.executor().insert(registrations).values({
       id: registration.id,

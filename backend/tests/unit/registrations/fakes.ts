@@ -34,6 +34,10 @@ export class InMemoryRegistrationRepository implements IRegistrationRepository {
       .map(clone);
   }
 
+  async hasAnyForEvent(eventId: string) {
+    return [...this.items.values()].some((r) => r.eventId === eventId);
+  }
+
   async countActiveByTicketType(ticketTypeId: string) {
     let total = 0;
     for (const r of this.items.values()) {

@@ -32,6 +32,10 @@ export class DrizzleEventStatsRepository implements IEventStatsRepository {
       .where(eq(eventStats.eventId, stats.eventId));
   }
 
+  async delete(eventId: string): Promise<void> {
+    await this.db.executor().delete(eventStats).where(eq(eventStats.eventId, eventId));
+  }
+
   async list(): Promise<EventStats[]> {
     const rows = await this.db.executor().select().from(eventStats);
     return rows.map(toDomain);

@@ -98,6 +98,7 @@ describe('Analytics: event_stats projection from domain events', () => {
           throw new Error('analytics DB down');
         },
         save: async () => {},
+        delete: async () => {},
         list: async () => [],
       },
       uow,

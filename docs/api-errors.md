@@ -48,6 +48,8 @@
 | **Venues** | 404 | `VENUE_NOT_FOUND` | Локацію з вказаним `id` не знайдено |
 | **Venues** | 409 | `ADDRESS_TAKEN` | Локація з такою нормалізованою адресою вже існує |
 | **Venues** | 409 | `VENUE_HAS_EVENTS` | Неможливо видалити локацію із запланованими (`IN_PLANNING` / `ACTIVE`) подіями |
+| **Venues** | 409 | `CAPACITY_BELOW_ALLOCATED_TICKETS` | Нова місткість менша за суму лімітів квитків запланованої події на цій локації |
+| **Events** | 409 | `EVENT_HAS_REGISTRATIONS` | Неможливо видалити подію, на яку є реєстрації (історія користувачів) |
 | **Events** | 400 | `EVENT_TITLE_INVALID`, `EVENT_DESCRIPTION_INVALID`, `EVENT_ORGANIZER_INVALID`, `EVENT_PERIOD_INVALID` | Некоректна довжина полів або `endsAt <= startsAt` |
 | **Events** | 404 | `EVENT_NOT_FOUND` | Подію з вказаним `id` не знайдено |
 | **Events / Tickets** | 409 | `INVALID_STATUS_TRANSITION` | Заборонений стан-машиною перехід статусу, видалення активної події або додавання квитків до `FINISHED`/`CANCELLED` події |

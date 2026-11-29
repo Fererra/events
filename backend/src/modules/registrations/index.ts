@@ -35,6 +35,17 @@ export function createSoldTicketsCounter(db: DbExecutorProvider): SoldTicketsCou
   };
 }
 
+export interface EventRegistrationsChecker {
+  /** Any registration (active or cancelled) exists for the event. */
+  hasAnyForEvent(eventId: string): Promise<boolean>;
+}
+
+/** Public cross-module check used by Events before deleting an event (BUG-06). */
+export function createEventRegistrationsChecker(db: DbExecutorProvider): EventRegistrationsChecker {
+  const repo = new DrizzleRegistrationRepository(db);
+  return { hasAnyForEvent: (eventId: string) => repo.hasAnyForEvent(eventId) };
+}
+
 /** Factory so tests can supply custom adapters when needed. */
 export function createRegistrationsModule(overrides: RegistrationsModuleOverrides = {}): AppModule {
   return {

@@ -9,4 +9,6 @@ export interface IEventStatsRepository {
   getForUpdate(eventId: string): Promise<EventStats>;
   save(stats: EventStats): Promise<void>;
   list(): Promise<EventStats[]>;
+  /** Removes the stats row of a deleted event (no-op if absent). */
+  delete(eventId: string): Promise<void>;
 }

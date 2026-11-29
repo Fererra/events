@@ -143,6 +143,19 @@ export class FakeEventTicketChecker implements IEventTicketChecker {
   }
 }
 
+export class FakeEventDependents {
+  readonly withRegistrations = new Set<string>();
+  readonly removedTicketsFor: string[] = [];
+
+  async hasRegistrations(eventId: string) {
+    return this.withRegistrations.has(eventId);
+  }
+
+  async removeTicketTypes(eventId: string) {
+    this.removedTicketsFor.push(eventId);
+  }
+}
+
 export class FakeEventBus implements IEventBus {
   readonly published: DomainEvent[] = [];
 
@@ -159,6 +172,7 @@ export function fakeEventDeps() {
     venues: new FakeVenueLookup(),
     tickets: new FakeEventTicketChecker(),
     eventBus: new FakeEventBus(),
+    dependents: new FakeEventDependents(),
     uow: immediateUow,
     clock: new FixedClock(),
     ids: new SequentialIds(),
