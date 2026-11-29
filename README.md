@@ -33,7 +33,7 @@ TypeScript · Fastify · Drizzle ORM · PostgreSQL · JWT + Argon2 · node-cron 
 | GET | `/me/registrations` | `user` / `admin` | ES-26 |
 | DELETE | `/registrations/:id` | власник / `admin` | ES-24, ES-25 |
 | DELETE | `/admin/registrations/:id` | `admin` | ES-25 |
-| GET | `/analytics/events?from&to&status` | `admin` | ES-28 |
+| GET | `/admin/attendance?from&to&status` (аліас `/analytics/events`) | `admin` | ES-28 |
 | GET / PATCH / POST | `/me/notifications`, `/me/notifications/:id/read`, `/me/notifications/read-all` | `user` / `admin` | ES-45 |
 
 Детальніше: [docs/api-auth.md](docs/api-auth.md), [docs/api-venues.md](docs/api-venues.md), [docs/api-events.md](docs/api-events.md), [docs/api-tickets.md](docs/api-tickets.md), [docs/api-registrations.md](docs/api-registrations.md), [docs/api-analytics.md](docs/api-analytics.md), [docs/api-notifications.md](docs/api-notifications.md), формат помилок — [docs/api-errors.md](docs/api-errors.md).
