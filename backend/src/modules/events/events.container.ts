@@ -12,12 +12,15 @@ import { DeleteEventUseCase } from './application/use-cases/delete-event.js';
 import { SyncEventStatusesUseCase } from './application/use-cases/sync-event-statuses.js';
 import { DrizzleEventRepository } from './infrastructure/drizzle-event-repository.js';
 import { TicketsModuleChecker } from './infrastructure/tickets-module-checker.js';
+import { ModulesEventDependents } from './infrastructure/modules-event-dependents.js';
+import type { IEventDependents } from './application/ports/event-dependents.js';
 import { VenuesModuleLookup } from './infrastructure/venues-module-lookup.js';
 
 export interface EventsModuleOverrides {
   lifecycle?: IEventLifecycleRepository;
   venueLookup?: IVenueLookup;
   ticketChecker?: IEventTicketChecker;
+  dependents?: IEventDependents;
 }
 
 /** Module-level composition: wires ports to their infrastructure adapters. */
@@ -28,6 +31,7 @@ export function createEventsContainer(ctx: AppContext, overrides: EventsModuleOv
   const venues = overrides.venueLookup ?? new VenuesModuleLookup(ctx.db);
   const tickets = overrides.ticketChecker ?? new TicketsModuleChecker(ctx.db);
   const lifecycle = overrides.lifecycle ?? events;
+  const dependents = overrides.dependents ?? new ModulesEventDependents(ctx.db);
 
   return {
     events,
@@ -36,7 +40,7 @@ export function createEventsContainer(ctx: AppContext, overrides: EventsModuleOv
     getEvent: new GetEventQuery(events),
     createEvent: new CreateEventUseCase(events, venues, ctx.uow, clock, ids),
     changeStatus: new ChangeEventStatusUseCase(events, tickets, ctx.uow, ctx.eventBus, clock),
-    deleteEvent: new DeleteEventUseCase(events, ctx.uow),
+    deleteEvent: new DeleteEventUseCase(events, dependents, ctx.uow, ctx.eventBus, clock),
     syncStatuses: new SyncEventStatusesUseCase(lifecycle, ctx.uow),
   };
 }

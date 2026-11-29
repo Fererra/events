@@ -1,6 +1,6 @@
 import type { IEventBus } from '../../../../shared/application/event-bus.js';
 import type { IUnitOfWork } from '../../../../shared/application/unit-of-work.js';
-import type { EventCancelled } from '../../../events/index.js';
+import type { EventCancelled, EventDeleted } from '../../../events/index.js';
 import type { RegistrationCancelled, RegistrationCreated } from '../../../registrations/index.js';
 import type { EventStats } from '../../domain/event-stats.js';
 import type { IEventStatsRepository } from '../../domain/event-stats-repository.js';
@@ -22,6 +22,12 @@ export class EventStatsProjector {
       this.onRegistrationCancelled(e),
     );
     bus.subscribe<EventCancelled>('EventCancelled', (e) => this.onEventCancelled(e));
+    bus.subscribe<EventDeleted>('EventDeleted', (e) => this.onEventDeleted(e));
+  }
+
+  /** The event is gone (it never had registrations) — drop its stats row, no orphans. */
+  onEventDeleted(e: EventDeleted): Promise<void> {
+    return this.uow.run(() => this.stats.delete(e.eventId));
   }
 
   onRegistrationCreated(e: RegistrationCreated): Promise<void> {

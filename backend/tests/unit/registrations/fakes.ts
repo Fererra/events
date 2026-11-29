@@ -34,6 +34,10 @@ export class InMemoryRegistrationRepository implements IRegistrationRepository {
       .map(clone);
   }
 
+  async hasAnyForEvent(eventId: string) {
+    return [...this.items.values()].some((r) => r.eventId === eventId);
+  }
+
   async listAll(filter: { eventId?: string; status?: 'ACTIVE' | 'CANCELLED' } = {}) {
     return [...this.items.values()]
       .filter(

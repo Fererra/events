@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ChangeEventStatusUseCase } from '../../../src/modules/events/application/use-cases/change-event-status.js';
 import { DeleteEventUseCase } from '../../../src/modules/events/application/use-cases/delete-event.js';
-import { InvalidEventStatusTransitionError } from '../../../src/modules/events/domain/errors.js';
+import {
+  EventHasRegistrationsError,
+  InvalidEventStatusTransitionError,
+} from '../../../src/modules/events/domain/errors.js';
 import { Event, type EventStatus } from '../../../src/modules/events/domain/event.js';
 import { NotFoundError } from '../../../src/shared/domain/errors.js';
 import { fakeEventDeps } from './fakes.js';
@@ -174,7 +177,13 @@ describe('DeleteEventUseCase', () => {
   it.each(['CANCELLED', 'FINISHED'] as const)('deletes a %s event', async (status) => {
     const deps = fakeEventDeps();
     await deps.events.add(buildEvent('ev-1', status));
-    const useCase = new DeleteEventUseCase(deps.events, deps.uow);
+    const useCase = new DeleteEventUseCase(
+      deps.events,
+      deps.dependents,
+      deps.uow,
+      deps.eventBus,
+      deps.clock,
+    );
 
     await useCase.execute('ev-1');
 
@@ -186,7 +195,13 @@ describe('DeleteEventUseCase', () => {
     async (status) => {
       const deps = fakeEventDeps();
       await deps.events.add(buildEvent('ev-1', status));
-      const useCase = new DeleteEventUseCase(deps.events, deps.uow);
+      const useCase = new DeleteEventUseCase(
+        deps.events,
+        deps.dependents,
+        deps.uow,
+        deps.eventBus,
+        deps.clock,
+      );
 
       const err = await useCase.execute('ev-1').catch((e: unknown) => e);
       expect(err).toBeInstanceOf(InvalidEventStatusTransitionError);
@@ -194,9 +209,52 @@ describe('DeleteEventUseCase', () => {
     },
   );
 
+  it('rejects deleting an event that has registrations (keeps user history, BUG-06)', async () => {
+    const deps = fakeEventDeps();
+    await deps.events.add(buildEvent('ev-1', 'FINISHED'));
+    deps.dependents.withRegistrations.add('ev-1');
+    const useCase = new DeleteEventUseCase(
+      deps.events,
+      deps.dependents,
+      deps.uow,
+      deps.eventBus,
+      deps.clock,
+    );
+
+    const err = await useCase.execute('ev-1').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(EventHasRegistrationsError);
+    expect(err).toMatchObject({ code: 'EVENT_HAS_REGISTRATIONS' });
+    expect(await deps.events.findById('ev-1')).not.toBeNull();
+    expect(deps.dependents.removedTicketsFor).toEqual([]);
+  });
+
+  it('removes ticket types and publishes EventDeleted for an event without registrations', async () => {
+    const deps = fakeEventDeps();
+    await deps.events.add(buildEvent('ev-1', 'CANCELLED'));
+    const useCase = new DeleteEventUseCase(
+      deps.events,
+      deps.dependents,
+      deps.uow,
+      deps.eventBus,
+      deps.clock,
+    );
+
+    await useCase.execute('ev-1');
+    expect(deps.dependents.removedTicketsFor).toEqual(['ev-1']);
+    expect(deps.eventBus.published).toContainEqual(
+      expect.objectContaining({ type: 'EventDeleted', eventId: 'ev-1' }),
+    );
+  });
+
   it('throws NotFoundError when the event does not exist', async () => {
     const deps = fakeEventDeps();
-    const useCase = new DeleteEventUseCase(deps.events, deps.uow);
+    const useCase = new DeleteEventUseCase(
+      deps.events,
+      deps.dependents,
+      deps.uow,
+      deps.eventBus,
+      deps.clock,
+    );
 
     const err = await useCase.execute('missing').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(NotFoundError);

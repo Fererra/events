@@ -22,7 +22,8 @@ IN_PLANNING ──publish() [≥ 1 тип квитка]──► ACTIVE ──fi
 - **Публікація (`IN_PLANNING → ACTIVE`):** вимагає наявності щонайменше одного типу квитків (перевіряється через порт `IEventTicketChecker` над `tickets/index.ts`); інакше `409 INVALID_STATUS_TRANSITION`.
 - **Скасування (`IN_PLANNING | ACTIVE → CANCELLED`):** після COMMIT транзакції публікує доменну подію `EventCancelled` у шину подій для модуля `analytics`.
 - **Завершення (`ACTIVE → FINISHED`):** виконується автоматично cron-задачею `sync-event-statuses` (ES-06) або вручну через `PATCH /events/:id/status` після настання `endsAt`.
-- **Видалення:** дозволене лише для подій у статусах `FINISHED` або `CANCELLED`, інакше `409 INVALID_STATUS_TRANSITION`.
+- **Видалення:** дозволене лише для подій у статусах `FINISHED` або `CANCELLED`, інакше `409 INVALID_STATUS_TRANSITION`. Подію, на яку є хоча б одна реєстрація (активна чи скасована), видалити не можна — `409 EVENT_HAS_REGISTRATIONS`, щоб не втратити історію користувачів. Разом із подією в одній транзакції видаляються її типи квитків, а доменна подія `EventDeleted` після COMMIT прибирає рядок `event_stats` (BUG-06).
+- **Синхронізація статусів:** cron-задача вибирає минулі `ACTIVE` події з `FOR UPDATE SKIP LOCKED` і зберігає `FINISHED` в одній транзакції, тож блокування тримаються до COMMIT і паралельне скасування не перезаписується (BUG-07).
 - **Недопустимі переходи:** будь-який заборонений діаграмою перехід повертає `409 INVALID_STATUS_TRANSITION`.
 
 ## Приклади

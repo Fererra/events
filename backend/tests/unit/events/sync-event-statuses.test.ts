@@ -56,6 +56,35 @@ describe('SyncEventStatusesUseCase', () => {
     expect(repo.saved).toEqual(['past']);
   });
 
+  it('selects (FOR UPDATE SKIP LOCKED) and saves inside the same transaction', async () => {
+    const calls: string[] = [];
+    let inTx = false;
+    const uow = {
+      run: async <T>(work: () => Promise<T>) => {
+        inTx = true;
+        calls.push('BEGIN');
+        try {
+          return await work();
+        } finally {
+          calls.push('COMMIT');
+          inTx = false;
+        }
+      },
+      afterCommit: () => {},
+    };
+    const repo: IEventLifecycleRepository = {
+      findActiveEndedBefore: async () => {
+        calls.push(inTx ? 'select-in-tx' : 'select-outside-tx');
+        return [new FakeEvent('past', new Date('2026-11-20T00:00:00Z'))];
+      },
+      save: async () => {
+        calls.push(inTx ? 'save-in-tx' : 'save-outside-tx');
+      },
+    };
+    await new SyncEventStatusesUseCase(repo, uow, clock).execute();
+    expect(calls).toEqual(['BEGIN', 'select-in-tx', 'save-in-tx', 'COMMIT']);
+  });
+
   it('one broken event does not stop the others', async () => {
     const repo = new FakeRepo([
       new FakeEvent('bad', new Date('2026-11-20T00:00:00Z'), true),

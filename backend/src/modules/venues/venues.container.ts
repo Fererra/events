@@ -27,7 +27,7 @@ export function createVenuesContainer(ctx: AppContext, overrides: VenuesModuleOv
     listVenues: new ListVenuesQuery(venues),
     getVenue: new GetVenueQuery(venues),
     createVenue: new CreateVenueUseCase(venues, ctx.uow, clock, ids),
-    updateVenue: new UpdateVenueUseCase(venues, ctx.uow),
+    updateVenue: new UpdateVenueUseCase(venues, eventsChecker, ctx.uow),
     deleteVenue: new DeleteVenueUseCase(venues, eventsChecker, ctx.uow),
   };
 }

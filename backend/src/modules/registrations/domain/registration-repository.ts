@@ -8,6 +8,8 @@ export interface IRegistrationRepository {
   listAll(filter?: { eventId?: string; status?: RegistrationStatus }): Promise<Registration[]>;
   countActiveByTicketType(ticketTypeId: string): Promise<number>;
   countActiveByEventGroupedByTicketType(eventId: string): Promise<Map<string, number>>;
+  /** True if the event has any registration, active or cancelled (user history). */
+  hasAnyForEvent(eventId: string): Promise<boolean>;
   add(registration: Registration): Promise<void>;
   save(registration: Registration): Promise<void>;
 }
