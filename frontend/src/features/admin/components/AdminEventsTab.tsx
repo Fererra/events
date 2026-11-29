@@ -8,7 +8,9 @@ import {
   EVENT_FILTER_TABS,
   EVENT_STATUS_LABELS,
   EventStatusBadge,
+  deleteEvent,
   fetchAllEvents,
+  isTerminalEventStatus,
   updateEventStatus,
   type EventFilter,
   type EventStatus,
@@ -43,6 +45,7 @@ interface AdminEventCardProps {
   onDraftStatusChange: (nextStatus: EventStatus) => void;
   onConfirmStatusOpen: () => void;
   onEditTickets: () => void;
+  onDelete: () => void;
 }
 
 function AdminEventCard({
@@ -54,6 +57,7 @@ function AdminEventCard({
   onDraftStatusChange,
   onConfirmStatusOpen,
   onEditTickets,
+  onDelete,
 }: AdminEventCardProps) {
   const allowedNext = ALLOWED_STATUS_TRANSITIONS[event.status];
   const statusOptions: EventStatus[] = [event.status, ...allowedNext];
@@ -125,6 +129,16 @@ function AdminEventCard({
         )}
 
         <div className="admin-item__actions">
+          {isTerminalEventStatus(event.status) && (
+            <button
+              type="button"
+              className="btn btn--danger-outline btn--sm"
+              onClick={onDelete}
+              title="Delete this finished or cancelled event"
+            >
+              Delete event
+            </button>
+          )}
           <button type="button" className="btn btn--ghost btn--sm" onClick={onEditTickets}>
             Edit tickets ({summary?.typesCount ?? 0})
           </button>
@@ -268,6 +282,40 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
     }
   };
 
+  const [pendingDelete, setPendingDelete] = useState<EventWithVenue | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+
+  const openDeleteDialog = (event: EventWithVenue) => {
+    setSuccessMessage(null);
+    setDeleteError(null);
+    setPendingDelete(event);
+  };
+
+  const closeDeleteDialog = useCallback(() => {
+    if (deleting) return;
+    setPendingDelete(null);
+    setDeleteError(null);
+  }, [deleting]);
+
+  /** DELETE /events/:id — only FINISHED / CANCELLED events without registrations (LR2 §4.2). */
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteEvent(pendingDelete.id);
+      setSuccessMessage(`Event "${pendingDelete.title}" has been deleted.`);
+      setPendingDelete(null);
+      await loadEventsData();
+      onDataChanged?.();
+    } catch (e) {
+      setDeleteError(e);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const handleTicketsChanged = async () => {
     try {
       await loadEventsData();
@@ -330,6 +378,7 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
               }
               onConfirmStatusOpen={() => openStatusConfirmDialog(event)}
               onEditTickets={() => setTicketsEvent(event)}
+              onDelete={() => openDeleteDialog(event)}
             />
           ))}
         </div>
@@ -372,6 +421,22 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
         error={statusChangeError}
         onConfirm={handleConfirmStatusChange}
         onCancel={closeStatusConfirmDialog}
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete event?"
+        description={
+          pendingDelete
+            ? `Delete "${pendingDelete.title}" permanently? Events that people have registered for cannot be deleted, so their history is kept.`
+            : ''
+        }
+        confirmLabel={deleting ? 'Deleting…' : 'Delete event'}
+        cancelLabel="Keep event"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={handleConfirmDelete}
+        onCancel={closeDeleteDialog}
       />
     </section>
   );
