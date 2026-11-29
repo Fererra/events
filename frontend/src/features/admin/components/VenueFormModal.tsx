@@ -128,11 +128,12 @@ export function VenueFormModal({ open, venue, onClose, onSaved }: VenueFormModal
 
         <TextField
           id="venue-capacity"
-          label="Capacity (optional)"
+          label="Capacity"
           type="number"
           min="1"
           step="1"
           placeholder="e.g. 300"
+          hint="Maximum number of people; ticket limits of scheduled events cannot exceed it."
           invalid={!!serverFields.capacity}
           {...form.bind('capacity')}
         />

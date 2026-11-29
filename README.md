@@ -33,7 +33,7 @@ TypeScript · Fastify · Drizzle ORM · PostgreSQL · JWT + Argon2 · node-cron 
 | GET | `/me/registrations` | `user` / `admin` | ES-26 |
 | DELETE | `/registrations/:id` | власник / `admin` | ES-24, ES-25 |
 | DELETE | `/admin/registrations/:id` | `admin` | ES-25 |
-| GET | `/analytics/events?from&to&status` | `admin` | ES-28 |
+| GET | `/admin/attendance?from&to&status` (аліас `/analytics/events`) | `admin` | ES-28 |
 | GET / PATCH / POST | `/me/notifications`, `/me/notifications/:id/read`, `/me/notifications/read-all` | `user` / `admin` | ES-45 |
 
 Детальніше: [docs/api-auth.md](docs/api-auth.md), [docs/api-venues.md](docs/api-venues.md), [docs/api-events.md](docs/api-events.md), [docs/api-tickets.md](docs/api-tickets.md), [docs/api-registrations.md](docs/api-registrations.md), [docs/api-analytics.md](docs/api-analytics.md), [docs/api-notifications.md](docs/api-notifications.md), формат помилок — [docs/api-errors.md](docs/api-errors.md).
@@ -91,6 +91,23 @@ npm run dev        # http://localhost:3000/health
 Потрібен запущений PostgreSQL (`DATABASE_URL`, за замовчуванням `postgres://events:events@localhost:5432/events`), наприклад `docker compose up -d postgres` з відкритим портом або локальний сервер. Міграції застосовуються автоматично при старті.
 
 **Без PostgreSQL і Docker** (для розробки фронтенду та демо): `npm run dev:pglite` піднімає той самий застосунок на PostgreSQL у процесі (PGlite, дані в пам'яті) зі стартовим адміном `admin@example.com` / `change-me-admin`. Потім `cd ../frontend && npm run dev` — SPA на http://localhost:5173 проксює `/api` на бекенд.
+
+### Демо-дані для локального запуску
+
+Щоб інтерфейс не був порожнім, бекенд може заповнити **порожню** базу демо-даними (`backend/src/dev/demo-seed.ts`). Дані створюються через той самий HTTP API, тому проходять усю валідацію, хешування паролів і доменні події (статистика та сповіщення теж заповнюються). Якщо в базі вже є хоча б одна локація, сід пропускається.
+
+| Що | Дані |
+|---|---|
+| Адміністратори | `admin@example.com` / `change-me-admin` (з `ADMIN_EMAIL`/`ADMIN_PASSWORD`), `manager@example.com` / `admin-password-123` |
+| Користувачі | `olena@`, `andrii@`, `maria@`, `taras@`, `iryna@`, `dmytro@example.com` / `user-password-123` |
+| Локації | 5 (Актова зала КПІ, Палац спорту, Арт-простір «Лофт», конференц-зал бібліотеки, клуб «Atlas») |
+| Події | 9: 5 активних (одна з вичерпаним лімітом), 2 у плануванні (одна без квитків), 1 завершена, 1 скасована |
+| Реєстрації | 22, з них одна скасована користувачем і одна адміністратором |
+
+- `npm run dev:pglite` – сід вмикається автоматично (вимкнути: `SEED_DEMO_DATA=false`).
+- `npm run dev` або Docker Compose – задайте `SEED_DEMO_DATA=true` (у `.env` для Docker) і запустіть із порожньою базою. Для Docker перезаповнення: `docker compose down -v && docker compose up -d`.
+
+Не вмикайте `SEED_DEMO_DATA` у production: паролі демо-акаунтів публічні.
 
 Інші команди: `npm run build`, `npm start`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run typecheck`, `npm run format`, `npm run db:generate` (нова міграція після зміни `*.schema.ts`).
 

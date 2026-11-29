@@ -39,7 +39,8 @@ function ev(
   return { id, title, startsAt, endsAt: new Date(startsAt.getTime() + 7_200_000), status };
 }
 
-describe('GET /analytics/events', () => {
+// `/admin/attendance` is what the SPA calls (ad blockers drop `/analytics/` URLs); the old path is an alias.
+describe.each(['/admin/attendance', '/analytics/events'])('GET %s', (path) => {
   let t: TestApp;
   let admin: string;
   let user: string;
@@ -59,7 +60,7 @@ describe('GET /analytics/events', () => {
     t.app.inject({ method: 'GET', url, headers: bearer(token) });
 
   it('lists every event with its stats, newest first; events without stats show zeros', async () => {
-    const res = await get('/analytics/events');
+    const res = await get(path);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([
       {
@@ -84,30 +85,30 @@ describe('GET /analytics/events', () => {
   });
 
   it('filters by period', async () => {
-    const res = await get('/analytics/events?from=2026-11-01T00:00:00Z&to=2026-12-05T00:00:00Z');
+    const res = await get(`${path}?from=2026-11-01T00:00:00Z&to=2026-12-05T00:00:00Z`);
     expect(res.json().map((r: { event: { id: string } }) => r.event.id)).toEqual([E1]);
   });
 
   it('filters by event status', async () => {
-    const res = await get('/analytics/events?status=CANCELLED');
+    const res = await get(`${path}?status=CANCELLED`);
     expect(res.json().map((r: { event: { id: string } }) => r.event.id)).toEqual([E2]);
   });
 
   it('rejects an inverted period → 400 PERIOD_INVALID', async () => {
-    const res = await get('/analytics/events?from=2026-12-31T00:00:00Z&to=2026-01-01T00:00:00Z');
+    const res = await get(`${path}?from=2026-12-31T00:00:00Z&to=2026-01-01T00:00:00Z`);
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('PERIOD_INVALID');
   });
 
   it('rejects an unknown status → 400 VALIDATION_ERROR', async () => {
-    const res = await get('/analytics/events?status=PARTY');
+    const res = await get(`${path}?status=PARTY`);
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe('VALIDATION_ERROR');
   });
 
   it('is available to admins only: user → 403, guest → 401', async () => {
-    expect((await get('/analytics/events', user)).statusCode).toBe(403);
-    const guest = await t.app.inject({ method: 'GET', url: '/analytics/events' });
+    expect((await get(path, user)).statusCode).toBe(403);
+    const guest = await t.app.inject({ method: 'GET', url: path });
     expect(guest.statusCode).toBe(401);
   });
 });

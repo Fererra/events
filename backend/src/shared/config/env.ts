@@ -23,6 +23,8 @@ export interface AppConfig {
     /** Background jobs (node-cron). Off in tests, on elsewhere unless SCHEDULER_ENABLED=false. */
     enabled: boolean;
   };
+  /** Fill an empty database with demo data on start (local runs only, SEED_DEMO_DATA=true). */
+  seedDemoData: boolean;
 }
 
 function readSecret(env: NodeJS.ProcessEnv, name: string, nodeEnv: string): string {
@@ -68,5 +70,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scheduler: {
       enabled: (env.SCHEDULER_ENABLED ?? (nodeEnv === 'test' ? 'false' : 'true')) !== 'false',
     },
+    seedDemoData: env.SEED_DEMO_DATA === 'true',
   };
 }
