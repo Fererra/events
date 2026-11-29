@@ -57,6 +57,13 @@
       "when": 1795797623355,
       "tag": "0007_registrations",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795944942267,
+      "tag": "0008_notifications",
+      "breakpoints": true
     }
   ]
 }

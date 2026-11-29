@@ -55,6 +55,15 @@
 | N13 | Розгортання через Docker і Docker Compose | ES-02, ES-37 | `TC-NFR-13` | ✅ | `docker-compose.yml`: web (nginx, TLS, проксі `/api`), app, postgres; назовні лише 443; міграції при старті | CI «Docker Compose smoke test» + локальний прогін `k6` поверх `docker compose up --build --wait` |
 | N14 | Постійне з'єднання з PostgreSQL | ES-03, ES-37 | `TC-NFR-14` | ✅ | пул з'єднань (`pg.Pool`), міграції при старті, readiness-ендпоінт `GET /health/db` | `unit/health.test.ts`; `e2e/health-and-migrations.e2e.test.ts` та CI-job `API E2E (real PostgreSQL 17)` |
 
+## Інші зобов'язання зі звітів ЛР1–ЛР2
+
+Пункти, що не входять до переліку FR/NFR, але закладені у звітах.
+
+| Джерело | Зобов'язання | Картка | Статус | Реалізація | Тести |
+|---|---|---|---|---|---|
+| ЛР1 §6 (ролі) | «Реалізація модулів автентифікації, **сповіщень** та аналітики» | ES-45 | ✅ | модуль `notifications`: підписник шини доменних подій (`RegistrationCreated`, `RegistrationCancelled`, `EventCancelled`), сповіщення всім учасникам при скасуванні події; `GET /me/notifications`, `PATCH /me/notifications/:id/read`, `POST /me/notifications/read-all`; у UI — лічильник у шапці та сторінка `/notifications` ([api-notifications.md](api-notifications.md)) | `integration/notifications.test.ts` (4 сценарії); ручна перевірка на реальному API |
+| ЛР2 §4.2 (діаграма станів) | Видалення події у станах `FINISHED` / `CANCELLED` (`delete()`) | ES-20, ES-44 | ✅ | `DELETE /events/:id`; кнопка «Delete event» в адмін-панелі лише для завершених/скасованих подій, з підтвердженням; подію з реєстраціями видалити не можна (`409 EVENT_HAS_REGISTRATIONS`) | `unit/events/change-event-status.test.ts`, `integration/cross-module-invariants.test.ts`; ручна перевірка в UI (204 і 409) |
+
 ## Покриття коду тестами
 
 `npm run test:coverage` (Vitest + V8). HTML-звіт: `backend/coverage/index.html`.

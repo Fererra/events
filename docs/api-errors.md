@@ -62,6 +62,7 @@
 | **Registrations** | 409 | `TICKETS_SOLD_OUT` | Вільні місця для обраного типу квитка вичерпано |
 | **Registrations** | 409 | `REGISTRATION_ALREADY_CANCELLED` | Реєстрацію вже було скасовано раніше |
 | **Analytics** | 400 | `PERIOD_INVALID` | У фільтрі аналітики `from > to` |
+| **Notifications** | 404 | `NOTIFICATION_NOT_FOUND` | Сповіщення не існує або належить іншому користувачу |
 
 ## Як це влаштовано
 

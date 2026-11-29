@@ -21,6 +21,7 @@ import { eventsModule } from './modules/events/index.js';
 import { ticketsModule } from './modules/tickets/index.js';
 import { registrationsModule } from './modules/registrations/index.js';
 import { analyticsModule } from './modules/analytics/index.js';
+import { notificationsModule } from './modules/notifications/index.js';
 
 export const modules: readonly AppModule[] = [
   authModule,
@@ -29,6 +30,7 @@ export const modules: readonly AppModule[] = [
   ticketsModule,
   registrationsModule,
   analyticsModule,
+  notificationsModule,
 ];
 
 export interface AppDependencies {

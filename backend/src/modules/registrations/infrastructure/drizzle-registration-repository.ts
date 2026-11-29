@@ -79,6 +79,15 @@ export class DrizzleRegistrationRepository implements IRegistrationRepository {
     return counts;
   }
 
+  async listActiveUserIdsByEvent(eventId: string): Promise<string[]> {
+    const rows = await this.db
+      .executor()
+      .selectDistinct({ userId: registrations.userId })
+      .from(registrations)
+      .where(and(eq(registrations.eventId, eventId), eq(registrations.status, 'ACTIVE')));
+    return rows.map((r) => r.userId);
+  }
+
   async hasAnyForEvent(eventId: string): Promise<boolean> {
     const [row] = await this.db
       .executor()

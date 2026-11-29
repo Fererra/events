@@ -91,6 +91,9 @@ const MESSAGES: Record<string, string> = {
   REGISTRATION_NOT_FOUND: 'Registration not found.',
   REGISTRATION_ALREADY_CANCELLED: 'This registration has already been cancelled.',
 
+  // Notifications
+  NOTIFICATION_NOT_FOUND: 'Notification not found.',
+
   // Analytics
   PERIOD_INVALID: '"From" date must not be later than "To" date.',
 };

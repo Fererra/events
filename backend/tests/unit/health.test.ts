@@ -24,7 +24,7 @@ describe('app skeleton', () => {
     expect(res.json()).toEqual({ status: 'ok' });
   });
 
-  it('registers all six modules of the modular monolith', () => {
+  it('registers all seven modules of the modular monolith', () => {
     expect(modules.map((m) => m.name)).toEqual([
       'auth',
       'venues',
@@ -32,6 +32,7 @@ describe('app skeleton', () => {
       'tickets',
       'registrations',
       'analytics',
+      'notifications',
     ]);
   });
 });

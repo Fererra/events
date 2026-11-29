@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { getUserDisplayName, logout, useAuthStore, useIsAuthed, useRole } from '../features/auth';
+import { NotificationsNavLink } from '../features/notifications';
 import { ConfirmDialog } from '../shared/components/ConfirmDialog';
 import {
   AnalyticsIcon,
@@ -94,6 +95,7 @@ export function Layout() {
             <span className="nav__spacer" />
             {authed ? (
               <>
+                <NotificationsNavLink />
                 <NavLink to="/profile" title={profileTitle}>
                   <OrganizerIcon size={17} />
                   <span>Profile</span>
