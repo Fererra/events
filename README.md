@@ -8,7 +8,7 @@
 
 Модульний моноліт у топології **SPA + REST API + PostgreSQL**.
 
-- **Модулі:** `auth`, `venues`, `events`, `tickets`, `registrations`, `analytics`.
+- **Модулі:** `auth`, `venues`, `events`, `tickets`, `registrations`, `analytics`, `notifications`.
 - **Шари в кожному модулі:** `presentation → application → domain ← infrastructure` (інверсія залежностей; домен не залежить від Fastify/ORM).
 - **Межі модулів:** модуль імпортує інший модуль лише через його публічний `index.ts`. Правило перевіряє ESLint (`no-restricted-imports`).
 
@@ -34,8 +34,9 @@ TypeScript · Fastify · Drizzle ORM · PostgreSQL · JWT + Argon2 · node-cron 
 | DELETE | `/registrations/:id` | власник / `admin` | ES-24, ES-25 |
 | DELETE | `/admin/registrations/:id` | `admin` | ES-25 |
 | GET | `/analytics/events?from&to&status` | `admin` | ES-28 |
+| GET / PATCH / POST | `/me/notifications`, `/me/notifications/:id/read`, `/me/notifications/read-all` | `user` / `admin` | ES-45 |
 
-Детальніше: [docs/api-auth.md](docs/api-auth.md), [docs/api-venues.md](docs/api-venues.md), [docs/api-events.md](docs/api-events.md), [docs/api-tickets.md](docs/api-tickets.md), [docs/api-registrations.md](docs/api-registrations.md), [docs/api-analytics.md](docs/api-analytics.md), формат помилок — [docs/api-errors.md](docs/api-errors.md).
+Детальніше: [docs/api-auth.md](docs/api-auth.md), [docs/api-venues.md](docs/api-venues.md), [docs/api-events.md](docs/api-events.md), [docs/api-tickets.md](docs/api-tickets.md), [docs/api-registrations.md](docs/api-registrations.md), [docs/api-analytics.md](docs/api-analytics.md), [docs/api-notifications.md](docs/api-notifications.md), формат помилок — [docs/api-errors.md](docs/api-errors.md).
 
 Усі шість модулів працюють на реальних таблицях PostgreSQL без тимчасових заглушок і взаємодіють виключно через публічні `index.ts` та асинхронну шину доменних подій.
 
