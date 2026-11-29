@@ -7,6 +7,7 @@
 | POST | `/events/:eventId/registrations` | `user` / `admin` | Атомарна реєстрація на подію з обраним типом квитка | ES-23 |
 | GET | `/me/registrations` | `user` / `admin` | Перелік власних реєстрацій (CQS query) | ES-26 |
 | DELETE | `/registrations/:id` | власник / `admin` | Скасування власної реєстрації (або будь-якої для `admin`) | ES-24, ES-25 |
+| GET | `/admin/registrations?eventId&status` | `admin` (`AdminGuard`) | Перелік реєстрацій усіх користувачів (подія, квиток, користувач) | ES-25 |
 | DELETE | `/admin/registrations/:id` | `admin` (`AdminGuard`) | Скасування будь-якої реєстрації адміністратором | ES-25 |
 
 ## Правила, атомарність та доменні події
@@ -67,4 +68,19 @@ Authorization: Bearer <admin-access>
 
 204
 403 { "code": "FORBIDDEN", "message": "Administrator role required" }
+```
+
+```http
+GET /admin/registrations?eventId=<eventId>&status=ACTIVE
+Authorization: Bearer <admin-access>
+200 [
+  {
+    "id": "…",
+    "status": "ACTIVE",
+    "registeredAt": "2026-11-27T12:00:00.000Z",
+    "event": { "id": "<eventId>", "title": "KPI Jazz Night", "startsAt": "…", "endsAt": "…", "status": "ACTIVE" },
+    "ticket": { "id": "…", "type": "Standard", "price": 350 },
+    "user": { "id": "…", "fullName": "Kovalenko Olena", "email": "olena@example.com" }
+  }
+]
 ```

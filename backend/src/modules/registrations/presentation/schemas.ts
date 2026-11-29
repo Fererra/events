@@ -41,6 +41,54 @@ export const registrationResponse = {
   },
 } as const;
 
+export const adminRegistrationsQuerystring = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    eventId: { type: 'string', format: 'uuid' },
+    status: { type: 'string', enum: REGISTRATION_STATUSES },
+  },
+} as const;
+
+export interface AdminRegistrationsQuerystring {
+  eventId?: string;
+  status?: (typeof REGISTRATION_STATUSES)[number];
+}
+
+export const adminRegistrationsResponse = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: {
+      id: { type: 'string' },
+      status: { type: 'string', enum: REGISTRATION_STATUSES },
+      registeredAt: { type: 'string' },
+      event: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          startsAt: { type: 'string' },
+          endsAt: { type: 'string' },
+          status: { type: 'string' },
+        },
+      },
+      ticket: {
+        type: 'object',
+        properties: { id: { type: 'string' }, type: { type: 'string' }, price: { type: 'number' } },
+      },
+      user: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          fullName: { type: 'string' },
+          email: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+
 export interface EventRegistrationParams {
   eventId: string;
 }

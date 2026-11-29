@@ -3,7 +3,9 @@ import { authGuards } from '../auth/index.js';
 import { systemClock, uuidGenerator } from './application/ports/clock.js';
 import type { IMyRegistrationsReadModel } from './application/ports/my-registrations-read-model.js';
 import type { IRegistrationContextLookup } from './application/ports/registration-context-lookup.js';
+import { ListAllRegistrationsQuery } from './application/queries/list-all-registrations.js';
 import { ListMyRegistrationsQuery } from './application/queries/list-my-registrations.js';
+import { DrizzleAdminRegistrationsReadModel } from './infrastructure/drizzle-admin-registrations-read-model.js';
 import { CancelRegistrationUseCase } from './application/use-cases/cancel-registration.js';
 import { CreateRegistrationUseCase } from './application/use-cases/create-registration.js';
 import { DrizzleMyRegistrationsReadModel } from './infrastructure/drizzle-my-registrations-read-model.js';
@@ -31,6 +33,9 @@ export function createRegistrationsContainer(
     registrations,
     guards: authGuards(ctx.config),
     listMyRegistrations: new ListMyRegistrationsQuery(myRegistrations),
+    listAllRegistrations: new ListAllRegistrationsQuery(
+      new DrizzleAdminRegistrationsReadModel(registrations, ctx.db),
+    ),
     createRegistration: new CreateRegistrationUseCase(
       registrations,
       contextLookup,
