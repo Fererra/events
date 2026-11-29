@@ -24,7 +24,22 @@
 
 ## 2. Реєстр виявлених дефектів (Defect Log)
 
-Під час комплексної регресії та перехресної звірки гілок `feature/backend` і `origin/feature/frontend` зафіксовано наведені нижче дефекти, які потрібно усунути перед фінальним релізом інтегрованої системи у `main`:
+Під час комплексної регресії та перехресної звірки гілок `feature/backend` і `origin/feature/frontend` зафіксовано наведені нижче дефекти, які потрібно усунути перед фінальним релізом інтегрованої системи у `main`.
+
+**Стан усунення (2026-11-29): усі 8 дефектів закрито.** Деталі повторної перевірки — у [розділі 4](#4-повторна-регресія-після-усунення-дефектів).
+
+| Дефект | Рішення | PR | Чим підтверджено |
+|---|---|---|---|
+| `BUG-01` | Прибрано всі `localStorage`-моки та `USE_AUTH_MOCK`; кожна функція `*.api.ts` викликає `/api/*` | [#33](https://github.com/Fererra/events/pull/33) | ручний наскрізний прогін SPA → API → БД; Playwright на Docker Compose |
+| `BUG-02` | Типи фронтенду вирівняно з DTO бекенду: UUID, `title / startsAt / endsAt / organizer`, `ticketTypeId / registeredAt` | [#33](https://github.com/Fererra/events/pull/33) | `tsc --noEmit` у збірці образу `web`; ручний прогін |
+| `BUG-03` | Тексти для всіх кодів помилок бекенду, обробка `429` | [#33](https://github.com/Fererra/events/pull/33) | Playwright RBAC-тест (повідомлення про 403) |
+| `BUG-04` | `GET /admin/registrations?eventId&status` (тільки admin) | [#30](https://github.com/Fererra/events/pull/30) | `integration/registrations-admin-list.test.ts` |
+| `BUG-05` | `PATCH /venues/:id` → `409 CAPACITY_BELOW_ALLOCATED_TICKETS` | [#31](https://github.com/Fererra/events/pull/31) | `unit/venues/update-venue.test.ts`, `integration/cross-module-invariants.test.ts` |
+| `BUG-06` | Подію з реєстраціями видалити не можна (`409 EVENT_HAS_REGISTRATIONS`); інакше подія й типи квитків видаляються атомарно, `EventDeleted` прибирає `event_stats` | [#31](https://github.com/Fererra/events/pull/31) | `unit/events/change-event-status.test.ts`, `integration/cross-module-invariants.test.ts` |
+| `BUG-07` | Вибірка `FOR UPDATE SKIP LOCKED` і збереження `FINISHED` в одній транзакції | [#31](https://github.com/Fererra/events/pull/31) | `unit/events/sync-event-statuses.test.ts` |
+| `BUG-08` | HSTS, CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; `limit_req` 5 r/s на `/api/auth/*` | [#32](https://github.com/Fererra/events/pull/32) | CI «Docker Compose smoke test»: перевірка заголовків і `429` |
+
+Опис дефектів у первинному вигляді (стан до усунення):
 
 ### `BUG-01` · Critical · Фронтенд не підключено до реального REST API (`localStorage`-моки + `USE_AUTH_MOCK`)
 - **Область:** Frontend (`origin/feature/frontend`), Docker (`docker/web/Dockerfile`), картки `ES-29`…`ES-34`.
@@ -89,3 +104,37 @@
 
 - **Бекенд-контур (`feature/backend` + `feature/qa`):** готовий до злиття у `main` — усі 272 серверні автотести (142 unit + 105 PGlite + 25 PostgreSQL 17 E2E) та навантажувальний тест `k6` (`55.43 RPS`, `p95 = 11.89 мс`) проходять на 100%. Дефекти `BUG-04`…`BUG-08` рекомендовано оформити окремими фікс-картками на бекенд/інфраструктуру.
 - **Фронтенд-контур (`origin/feature/frontend`):** візуальна, адаптивна та кросбраузерна якість підтверджена на 100% (`60/60` Playwright, Lighthouse `100/100/100`, LCP `1.4 с`). Перед переведенням `ES-29`…`ES-34` у `Done` для інтегрованого релізу необхідно закрити **`BUG-01`–`BUG-03`** та дочекатися завершення **`ES-35`** (вкладка аналітики для F24).
+
+> Висновок вище — стан на 2026-11-27, до усунення дефектів. Актуальний стан — у розділі 4.
+
+---
+
+## 4. Повторна регресія після усунення дефектів
+
+**Дата:** 2026-11-29 · **Гілка:** `main` після PR [#30](https://github.com/Fererra/events/pull/30)–[#34](https://github.com/Fererra/events/pull/34).
+
+| Контур | Інструмент / Середовище | Обсяг | Статус |
+|---|---|---|---|
+| Статичний аналіз бекенду | Prettier, ESLint (межі модулів), `tsc` | `backend/` | ✅ |
+| Юніт-тести | Vitest (`backend/tests/unit`) | 23 файли · **147** тестів | ✅ |
+| Компонентні API-тести | Vitest + PGlite (`backend/tests/integration`) | 24 файли · **113** тестів | ✅ |
+| Покриття бекенду | V8 | **98.6%** рядків / **95.2%** гілок / **98.3%** функцій | ✅ (поріг 90% / 85%) |
+| API E2E на PostgreSQL 17 | CI job «API E2E» | 4 файли · 25 тестів | ✅ |
+| Розгортання та безпека nginx | CI job «Docker Compose smoke test» | `/`, `/api/health`, `/api/health/db`, реєстрація, вхід адміна, 5 захисних заголовків, `429` на `/api/auth/login`, лише порт 443 | ✅ |
+| Кросбраузерні UI-тести на **інтегрованій** системі | Playwright у CI job «Docker Compose smoke test» проти `https://localhost:8443` (SPA → API → PostgreSQL), Chromium / Firefox / WebKit × desktop / mobile | 6 проєктів; тестові дані створюються через API | див. артефакт `playwright-report` поточного прогону CI |
+| Наскрізний ручний сценарій | Vite + бекенд на PGlite, вбудований браузер | див. нижче | ✅ |
+
+### Наскрізний сценарій на реальному API
+
+1. **Адміністратор:** вхід → створення локації (`201`, UUID) → створення події (`IN_PLANNING`) → додавання типу квитків (ліміт 2) → переведення в `ACTIVE`.
+2. **Користувач:** реєстрація з прізвищем, ім'ям і телефоном (`201`) → автоматичний вхід → сторінка події: реєстрація на квиток (`201`), залишок оновився з `2 of 2` до `1 of 2` → профіль показує реєстрацію → скасування (`204`), лічильник «Cancelled (1)».
+3. **Вихід:** `POST /auth/logout` → `204`, refresh-токен відкликано.
+
+### Зміни в UI-тестах після інтеграції
+
+- Тест каталогу раніше спирався на демо-дані `localStorage`-моків; тепер `beforeAll` створює локацію, подію й тип квитка через API від імені стартового адміністратора.
+- RBAC-тест входить реальним акаунтом (створеним через `POST /api/auth/register`) замість демо-кнопки мока.
+
+### Релізний висновок
+
+Усі вісім дефектів реєстру закрито, фронтенд працює з реальним REST API, а функціональні вимоги F1–F25 реалізовано. Відкритою залишається лише **N1 (доступність ≥ 99% на місяць)**: її забезпечено конфігурацією (`restart: unless-stopped`, healthcheck-и), але фактичний аптайм не вимірювався — рекомендацію O1 описано в [recommendations.md](recommendations.md).
