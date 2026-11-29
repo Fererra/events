@@ -8,10 +8,9 @@ export {
   fetchEventCountsByStatus,
   fetchEventById,
   fetchEventsByVenue,
-  fetchEventCountsByVenue,
-  fetchScheduledEventCountsByVenue,
+  countEventsByVenue,
   createEvent,
-  updateEvent,
+  deleteEvent,
   updateEventStatus,
 } from './api/events.api';
 export {

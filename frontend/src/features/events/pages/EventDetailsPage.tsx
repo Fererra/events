@@ -14,8 +14,7 @@ export function EventDetailsPage() {
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    const numId = Number(id);
-    if (!id || !Number.isInteger(numId) || numId <= 0) {
+    if (!id) {
       setEvent(null);
       setError(new ApiError(404, 'EVENT_NOT_FOUND', 'Event not found'));
       return;
@@ -25,7 +24,7 @@ export function EventDetailsPage() {
     setError(null);
     setEvent(null);
 
-    fetchEventById(numId, controller.signal)
+    fetchEventById(id, controller.signal)
       .then((res) => setEvent(res))
       .catch((e) => {
         if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -48,7 +47,7 @@ export function EventDetailsPage() {
       {event && (
         <>
           <div className="detail-header">
-            <h1>{event.name}</h1>
+            <h1>{event.title}</h1>
             <EventStatusBadge status={event.status} />
           </div>
 
@@ -65,11 +64,11 @@ export function EventDetailsPage() {
                 <h2>Schedule &amp; organizer</h2>
                 <dl className="kv">
                   <dt>Starts</dt>
-                  <dd>{formatDateTime(event.startTimestamp)}</dd>
+                  <dd>{formatDateTime(event.startsAt)}</dd>
                   <dt>Ends</dt>
-                  <dd>{formatDateTime(event.endTimestamp)}</dd>
+                  <dd>{formatDateTime(event.endsAt)}</dd>
                   <dt>Organizer</dt>
-                  <dd>{event.organisator}</dd>
+                  <dd>{event.organizer}</dd>
                   <dt>Status</dt>
                   <dd>
                     <EventStatusBadge status={event.status} />

@@ -77,13 +77,13 @@ export function VenueDetailsPage() {
                     <article key={event.id} className="card venue-event-item">
                       <div className="entity-card__head">
                         <h3 className="entity-card__title">
-                          <Link to={`/events/${event.id}`}>{event.name}</Link>
+                          <Link to={`/events/${event.id}`}>{event.title}</Link>
                         </h3>
                         <EventStatusBadge status={event.status} />
                       </div>
                       <p className="venue-event-item__meta">
-                        {formatDateRange(event.startTimestamp, event.endTimestamp)} ·{' '}
-                        {event.organisator}
+                        {formatDateRange(event.startsAt, event.endsAt)} ·{' '}
+                        {event.organizer}
                       </p>
                     </article>
                   ))}

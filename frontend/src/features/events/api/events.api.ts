@@ -1,29 +1,20 @@
-import { ApiError } from '../../../shared/api/errors';
-import { assertNotAborted, paginate } from '../../../shared/api/mock-helpers';
+import { api } from '../../../shared/api/client';
+import { fetchAllPages, query } from '../../../shared/api/http';
 import type { PaginatedResponse } from '../../../shared/api/types';
-import { recordMockEventActivity } from '../../analytics/api/analytics.mock';
-import { requireAdminUser } from '../../auth/store/auth.store';
-import { findMockVenueById } from '../../venues/api/venues.mock';
-import {
-  isTerminalEventStatus,
-  type EventInput,
-  type EventItem,
-  type EventStatus,
-  type EventWithVenue,
-} from '../types';
-import {
-  findMockEventById,
-  getScheduledEventCountsByVenue,
-  loadMockEvents,
-  saveMockEvents,
-} from './events.mock';
+import { fetchAllVenues, fetchVenueById } from '../../venues/api/venues.api';
+import type { Venue } from '../../venues/types';
+import type { EventInput, EventItem, EventStatus, EventWithVenue } from '../types';
+
+const enc = encodeURIComponent;
 
 export interface FetchEventsParams {
   page?: number;
   limit?: number;
   status?: EventStatus;
+  venueId?: string;
 }
 
+/** Transitions allowed by the backend state machine (LR2 §4.2, ES-20). */
 export const ALLOWED_STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
   IN_PLANNING: ['ACTIVE', 'CANCELLED'],
   ACTIVE: ['FINISHED', 'CANCELLED'],
@@ -31,288 +22,121 @@ export const ALLOWED_STATUS_TRANSITIONS: Record<EventStatus, EventStatus[]> = {
   CANCELLED: [],
 };
 
-function withVenue(event: EventItem): EventWithVenue {
-  return {
-    ...event,
-    venue: findMockVenueById(event.venueId),
-  };
+function listEvents(
+  params: FetchEventsParams,
+  signal?: AbortSignal,
+): Promise<PaginatedResponse<EventItem>> {
+  return api<PaginatedResponse<EventItem>>(`/events${query({ ...params })}`, {
+    auth: false,
+    signal,
+  });
 }
 
-function validateEventInput(input: Omit<EventInput, 'status'>): {
-  name: string;
-  description: string;
-  startTimestamp: string;
-  endTimestamp: string;
-  organisator: string;
-  venueId: string;
-} {
-  const name = input.name.trim();
-  const description = input.description.trim();
-  const organisator = input.organisator.trim();
-  const venueId = input.venueId.trim();
-  const details: { field: string; message: string }[] = [];
-
-  if (!name) {
-    details.push({ field: 'name', message: 'Enter an event name.' });
-  } else if (name.length > 150) {
-    details.push({ field: 'name', message: 'Event name must be at most 150 characters.' });
-  }
-
-  if (!description) {
-    details.push({ field: 'description', message: 'Enter an event description.' });
-  } else if (description.length > 2000) {
-    details.push({
-      field: 'description',
-      message: 'Description must be at most 2000 characters.',
-    });
-  }
-
-  if (!organisator) {
-    details.push({ field: 'organisator', message: 'Enter an organizer name.' });
-  } else if (organisator.length > 120) {
-    details.push({
-      field: 'organisator',
-      message: 'Organizer name must be at most 120 characters.',
-    });
-  }
-
-  if (!venueId) {
-    details.push({ field: 'venueId', message: 'Select a venue.' });
-  }
-
-  const startMs = Date.parse(input.startTimestamp);
-  const endMs = Date.parse(input.endTimestamp);
-  if (Number.isNaN(startMs)) {
-    details.push({ field: 'startTimestamp', message: 'Enter a valid start date and time.' });
-  }
-  if (Number.isNaN(endMs)) {
-    details.push({ field: 'endTimestamp', message: 'Enter a valid end date and time.' });
-  }
-
-  if (details.length > 0) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Validation failed', details);
-  }
-
-  if (endMs <= startMs) {
-    throw new ApiError(
-      400,
-      'PERIOD_INVALID',
-      'End date and time must be later than start date and time',
-    );
-  }
-
-  if (!findMockVenueById(venueId)) {
-    throw new ApiError(404, 'VENUE_NOT_FOUND', 'Selected venue not found');
-  }
-
-  return {
-    name,
-    description,
-    startTimestamp: new Date(startMs).toISOString(),
-    endTimestamp: new Date(endMs).toISOString(),
-    organisator,
-    venueId,
-  };
+async function attachVenues(events: EventItem[], signal?: AbortSignal): Promise<EventWithVenue[]> {
+  const ids = [...new Set(events.map((e) => e.venueId))];
+  const venues = await Promise.all(
+    ids.map((id) => fetchVenueById(id, signal).catch((): Venue | null => null)),
+  );
+  const byId = new Map(ids.map((id, i) => [id, venues[i] ?? null]));
+  return events.map((e) => ({ ...e, venue: byId.get(e.venueId) ?? null }));
 }
 
-// Mock implementation until backend event endpoints (/events, /events/:id) are available.
+/** GET /events?page&limit&status&venueId — public (ES-19), with venue details attached. */
 export async function fetchEvents(
-  { page = 1, limit = 6, status }: FetchEventsParams = {},
+  { page = 1, limit = 6, status, venueId }: FetchEventsParams = {},
   signal?: AbortSignal,
 ): Promise<PaginatedResponse<EventWithVenue>> {
-  assertNotAborted(signal);
-
-  const allEvents = loadMockEvents();
-  const events = status ? allEvents.filter((event) => event.status === status) : allEvents;
-  const paginated = paginate(events, page, limit);
-
-  return {
-    ...paginated,
-    items: paginated.items.map(withVenue),
-  };
+  const res = await listEvents({ page, limit, status, venueId }, signal);
+  return { ...res, items: await attachVenues(res.items, signal) };
 }
 
+/** Number of events per status tab (uses `total` of a 1-item page per status). */
 export async function fetchEventCountsByStatus(
   signal?: AbortSignal,
 ): Promise<Record<'ALL' | EventStatus, number>> {
-  assertNotAborted(signal);
-
-  const counts: Record<'ALL' | EventStatus, number> = {
-    ALL: 0,
-    ACTIVE: 0,
-    IN_PLANNING: 0,
-    FINISHED: 0,
-    CANCELLED: 0,
-  };
-  for (const event of loadMockEvents()) {
-    counts.ALL += 1;
-    counts[event.status] += 1;
-  }
+  const statuses: EventStatus[] = ['ACTIVE', 'IN_PLANNING', 'FINISHED', 'CANCELLED'];
+  const [all, ...perStatus] = await Promise.all([
+    listEvents({ page: 1, limit: 1 }, signal),
+    ...statuses.map((status) => listEvents({ page: 1, limit: 1, status }, signal)),
+  ]);
+  const counts = { ALL: all?.total ?? 0 } as Record<'ALL' | EventStatus, number>;
+  statuses.forEach((s, i) => (counts[s] = perStatus[i]?.total ?? 0));
   return counts;
 }
 
+/** Every event with its venue (admin panel). Venues are loaded once. */
 export async function fetchAllEvents(signal?: AbortSignal): Promise<EventWithVenue[]> {
-  assertNotAborted(signal);
-  return loadMockEvents().map(withVenue);
+  const [events, venues] = await Promise.all([
+    fetchAllPages((page, limit) => listEvents({ page, limit }, signal)),
+    fetchAllVenues(signal),
+  ]);
+  const byId = new Map(venues.map((v) => [v.id, v]));
+  return events.map((e) => ({ ...e, venue: byId.get(e.venueId) ?? null }));
 }
 
-export async function fetchEventById(id: number, signal?: AbortSignal): Promise<EventWithVenue> {
-  assertNotAborted(signal);
-
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ApiError(404, 'EVENT_NOT_FOUND', 'Event not found');
-  }
-
-  const event = findMockEventById(id);
-  if (!event) {
-    throw new ApiError(404, 'EVENT_NOT_FOUND', 'Event not found');
-  }
-  return withVenue(event);
+/** GET /events/:id — public (ES-19). */
+export async function fetchEventById(id: string, signal?: AbortSignal): Promise<EventWithVenue> {
+  const event = await api<EventItem>(`/events/${enc(id)}`, { auth: false, signal });
+  return (await attachVenues([event], signal))[0] as EventWithVenue;
 }
 
+/** Events held at a venue, soonest first (venue details page). */
 export async function fetchEventsByVenue(
   venueId: string,
   signal?: AbortSignal,
 ): Promise<EventItem[]> {
-  assertNotAborted(signal);
-
-  return loadMockEvents()
-    .filter((event) => event.venueId === venueId)
-    .sort((a, b) => a.startTimestamp.localeCompare(b.startTimestamp));
+  const events = await fetchAllPages((page, limit) => listEvents({ page, limit, venueId }, signal));
+  return events.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
-export async function fetchEventCountsByVenue(
-  signal?: AbortSignal,
-): Promise<Record<string, number>> {
-  assertNotAborted(signal);
-
-  const counts: Record<string, number> = {};
-  for (const event of loadMockEvents()) {
-    counts[event.venueId] = (counts[event.venueId] ?? 0) + 1;
+/** Events per venue, total and scheduled (IN_PLANNING / ACTIVE) — admin venues tab. */
+export function countEventsByVenue(events: readonly EventItem[]): {
+  total: Record<string, number>;
+  scheduled: Record<string, number>;
+} {
+  const total: Record<string, number> = {};
+  const scheduled: Record<string, number> = {};
+  for (const e of events) {
+    total[e.venueId] = (total[e.venueId] ?? 0) + 1;
+    if (e.status === 'IN_PLANNING' || e.status === 'ACTIVE') {
+      scheduled[e.venueId] = (scheduled[e.venueId] ?? 0) + 1;
+    }
   }
-  return counts;
+  return { total, scheduled };
 }
 
-export async function fetchScheduledEventCountsByVenue(
-  signal?: AbortSignal,
-): Promise<Record<string, number>> {
-  assertNotAborted(signal);
-  return getScheduledEventCountsByVenue();
+/** POST /events — admin; created as IN_PLANNING (ES-18). */
+export async function createEvent(input: EventInput, signal?: AbortSignal): Promise<EventWithVenue> {
+  const created = await api<EventItem>('/events', {
+    method: 'POST',
+    body: {
+      title: input.title.trim(),
+      description: input.description.trim(),
+      startsAt: new Date(input.startsAt).toISOString(),
+      endsAt: new Date(input.endsAt).toISOString(),
+      organizer: input.organizer.trim(),
+      venueId: input.venueId,
+    },
+    signal,
+  });
+  return (await attachVenues([created], signal))[0] as EventWithVenue;
 }
 
-export async function createEvent(
-  input: EventInput,
-  signal?: AbortSignal,
-): Promise<EventWithVenue> {
-  assertNotAborted(signal);
-  const admin = requireAdminUser();
-
-  const normalized = validateEventInput(input);
-  const status: EventStatus = input.status ?? 'IN_PLANNING';
-  if (status !== 'IN_PLANNING' && status !== 'ACTIVE') {
-    throw new ApiError(
-      409,
-      'INVALID_STATUS_TRANSITION',
-      'New events must start as In planning or Active',
-    );
-  }
-
-  const events = loadMockEvents();
-  const maxId = events.reduce((max, item) => (item.id > max ? item.id : max), 0);
-  const created: EventItem = {
-    id: maxId + 1,
-    name: normalized.name,
-    ownerId: admin.id,
-    description: normalized.description,
-    startTimestamp: normalized.startTimestamp,
-    endTimestamp: normalized.endTimestamp,
-    organisator: normalized.organisator,
-    venueId: normalized.venueId,
-    status,
-    createdAt: new Date().toISOString(),
-  };
-
-  saveMockEvents([created, ...events]);
-  return withVenue(created);
-}
-
-export async function updateEvent(
-  id: number,
-  input: Omit<EventInput, 'status'>,
-  signal?: AbortSignal,
-): Promise<EventWithVenue> {
-  assertNotAborted(signal);
-  requireAdminUser();
-
-  const events = loadMockEvents();
-  const index = events.findIndex((item) => item.id === id);
-  if (index === -1) {
-    throw new ApiError(404, 'EVENT_NOT_FOUND', 'Event not found');
-  }
-
-  const existing = events[index];
-  if (isTerminalEventStatus(existing.status)) {
-    throw new ApiError(
-      409,
-      'EVENT_NOT_EDITABLE',
-      'Finished or cancelled events cannot be edited',
-    );
-  }
-
-  const normalized = validateEventInput(input);
-  const updated: EventItem = {
-    ...existing,
-    name: normalized.name,
-    description: normalized.description,
-    startTimestamp: normalized.startTimestamp,
-    endTimestamp: normalized.endTimestamp,
-    organisator: normalized.organisator,
-    venueId: normalized.venueId,
-  };
-
-  const next = events.slice();
-  next[index] = updated;
-  saveMockEvents(next);
-  return withVenue(updated);
-}
-
+/** PATCH /events/:id/status — admin; publish requires ≥ 1 ticket type (ES-20). */
 export async function updateEventStatus(
-  id: number,
-  nextStatus: EventStatus,
+  id: string,
+  status: EventStatus,
   signal?: AbortSignal,
 ): Promise<EventWithVenue> {
-  assertNotAborted(signal);
-  requireAdminUser();
+  const updated = await api<EventItem>(`/events/${enc(id)}/status`, {
+    method: 'PATCH',
+    body: { status },
+    signal,
+  });
+  return (await attachVenues([updated], signal))[0] as EventWithVenue;
+}
 
-  const events = loadMockEvents();
-  const index = events.findIndex((item) => item.id === id);
-  if (index === -1) {
-    throw new ApiError(404, 'EVENT_NOT_FOUND', 'Event not found');
-  }
-
-  const existing = events[index];
-  if (existing.status === nextStatus) {
-    return withVenue(existing);
-  }
-
-  if (!ALLOWED_STATUS_TRANSITIONS[existing.status].includes(nextStatus)) {
-    throw new ApiError(
-      409,
-      'INVALID_STATUS_TRANSITION',
-      `Cannot change status from ${existing.status} to ${nextStatus}`,
-    );
-  }
-
-  const updated: EventItem = {
-    ...existing,
-    status: nextStatus,
-  };
-
-  const next = events.slice();
-  next[index] = updated;
-  saveMockEvents(next);
-  if (nextStatus === 'CANCELLED') {
-    recordMockEventActivity(id);
-  }
-  return withVenue(updated);
+/** DELETE /events/:id — admin; only FINISHED / CANCELLED events without registrations (ES-20). */
+export function deleteEvent(id: string, signal?: AbortSignal): Promise<void> {
+  return api<void>(`/events/${enc(id)}`, { method: 'DELETE', signal });
 }
