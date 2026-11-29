@@ -98,7 +98,7 @@ export function AnalyticsPage() {
     for (const item of items) {
       totalRegistrations += item.registrationsCount;
       if (item.event.status === 'ACTIVE') activeCount += 1;
-      if (item.isCancelled) cancelledCount += 1;
+      if (item.event.status === 'CANCELLED') cancelledCount += 1;
     }
 
     return {
@@ -138,7 +138,7 @@ export function AnalyticsPage() {
           <span>Event analytics</span>
         </h1>
         <p className="muted">
-          Track attendance statistics, cancellation flags, and recent activity across events.
+          Track attendance statistics, event statuses, and recent activity across events.
         </p>
       </div>
 
@@ -249,7 +249,6 @@ export function AnalyticsPage() {
                   <th scope="col" className="analytics-table__num-col">
                     Registrations
                   </th>
-                  <th scope="col">Cancelled</th>
                   <th scope="col">Last activity</th>
                 </tr>
               </thead>
@@ -257,11 +256,7 @@ export function AnalyticsPage() {
                 {sortedItems.map((item) => (
                   <tr
                     key={item.event.id}
-                    className={
-                      item.isCancelled
-                        ? ROW_STATUS_CLASS.CANCELLED
-                        : ROW_STATUS_CLASS[item.event.status]
-                    }
+                    className={ROW_STATUS_CLASS[item.event.status]}
                   >
                     <td>
                       <Link to={`/events/${item.event.id}`} className="analytics-table__event-link">
@@ -276,13 +271,6 @@ export function AnalyticsPage() {
                     </td>
                     <td className="analytics-table__num">
                       {formatNumber(item.registrationsCount)}
-                    </td>
-                    <td>
-                      {item.isCancelled ? (
-                        <span className="badge badge--cancelled">Yes</span>
-                      ) : (
-                        <span className="muted">No</span>
-                      )}
                     </td>
                     <td>
                       {item.lastActivityAt ? (
