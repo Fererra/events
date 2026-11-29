@@ -9,7 +9,6 @@ import {
   EVENT_STATUS_LABELS,
   EventStatusBadge,
   fetchAllEvents,
-  isTerminalEventStatus,
   updateEventStatus,
   type EventFilter,
   type EventStatus,
@@ -25,7 +24,7 @@ interface AdminEventsTabProps {
 }
 
 function getStatusChangeDescription(event: EventWithVenue, nextStatus: EventStatus): string {
-  const base = `Change status of "${event.name}" from ${EVENT_STATUS_LABELS[event.status]} to ${EVENT_STATUS_LABELS[nextStatus]}?`;
+  const base = `Change status of "${event.title}" from ${EVENT_STATUS_LABELS[event.status]} to ${EVENT_STATUS_LABELS[nextStatus]}?`;
   if (nextStatus === 'CANCELLED') {
     return `${base} Registration will be closed and this change cannot be undone.`;
   }
@@ -44,7 +43,6 @@ interface AdminEventCardProps {
   onDraftStatusChange: (nextStatus: EventStatus) => void;
   onConfirmStatusOpen: () => void;
   onEditTickets: () => void;
-  onEditEvent: () => void;
 }
 
 function AdminEventCard({
@@ -56,17 +54,15 @@ function AdminEventCard({
   onDraftStatusChange,
   onConfirmStatusOpen,
   onEditTickets,
-  onEditEvent,
 }: AdminEventCardProps) {
   const allowedNext = ALLOWED_STATUS_TRANSITIONS[event.status];
-  const isTerminal = isTerminalEventStatus(event.status);
   const statusOptions: EventStatus[] = [event.status, ...allowedNext];
 
   return (
     <article className="card admin-item">
       <div className="admin-item__head">
         <h2 className="admin-item__title">
-          <Link to={`/events/${event.id}`}>{event.name}</Link>
+          <Link to={`/events/${event.id}`}>{event.title}</Link>
         </h2>
         <EventStatusBadge status={event.status} />
       </div>
@@ -74,7 +70,7 @@ function AdminEventCard({
       <dl className="admin-item__meta">
         <div>
           <dt>Schedule</dt>
-          <dd>{formatDateRange(event.startTimestamp, event.endTimestamp)}</dd>
+          <dd>{formatDateRange(event.startsAt, event.endsAt)}</dd>
         </div>
         <div>
           <dt>Venue</dt>
@@ -84,7 +80,7 @@ function AdminEventCard({
         </div>
         <div>
           <dt>Organizer</dt>
-          <dd>{event.organisator}</dd>
+          <dd>{event.organizer}</dd>
         </div>
         <div>
           <dt>Tickets</dt>
@@ -132,19 +128,6 @@ function AdminEventCard({
           <button type="button" className="btn btn--ghost btn--sm" onClick={onEditTickets}>
             Edit tickets ({summary?.typesCount ?? 0})
           </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm"
-            disabled={isTerminal}
-            onClick={onEditEvent}
-            title={
-              isTerminal
-                ? 'Finished or cancelled events cannot be edited'
-                : 'Edit event details'
-            }
-          >
-            Edit event
-          </button>
         </div>
       </div>
     </article>
@@ -154,15 +137,14 @@ function AdminEventCard({
 export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
   const [events, setEvents] = useState<EventWithVenue[] | null>(null);
   const [venues, setVenues] = useState<Venue[]>([]);
-  const [ticketSummaries, setTicketSummaries] = useState<Record<number, EventTicketSummary>>({});
+  const [ticketSummaries, setTicketSummaries] = useState<Record<string, EventTicketSummary>>({});
   const [error, setError] = useState<unknown>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<EventFilter>('ALL');
-  const [statusDrafts, setStatusDrafts] = useState<Record<number, EventStatus>>({});
+  const [statusDrafts, setStatusDrafts] = useState<Record<string, EventStatus>>({});
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<EventWithVenue | null>(null);
   const [ticketsEvent, setTicketsEvent] = useState<EventWithVenue | null>(null);
 
   const [pendingStatusChange, setPendingStatusChange] = useState<{
@@ -173,11 +155,14 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
   const [statusChangeError, setStatusChangeError] = useState<unknown>(null);
 
   const loadEventsData = useCallback(async (signal?: AbortSignal) => {
-    const [allEvents, allVenues, summaries] = await Promise.all([
+    const [allEvents, allVenues] = await Promise.all([
       fetchAllEvents(signal),
       fetchAllVenues(signal),
-      fetchTicketSummariesByEvent(signal),
     ]);
+    const summaries = await fetchTicketSummariesByEvent(
+      allEvents.map((e) => e.id),
+      signal,
+    );
     setEvents(allEvents);
     setVenues(allVenues);
     setTicketSummaries(summaries);
@@ -220,33 +205,21 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
   const openCreateModal = () => {
     setSuccessMessage(null);
     setError(null);
-    setEditingEvent(null);
-    setFormOpen(true);
-  };
-
-  const openEditModal = (event: EventWithVenue) => {
-    setSuccessMessage(null);
-    setError(null);
-    setEditingEvent(event);
     setFormOpen(true);
   };
 
   const closeFormModal = useCallback(() => {
     setFormOpen(false);
-    setEditingEvent(null);
   }, []);
 
   const closeTicketsModal = useCallback(() => {
     setTicketsEvent(null);
   }, []);
 
-  const handleEventSaved = async (saved: EventWithVenue, isEdit: boolean) => {
+  const handleEventSaved = async (saved: EventWithVenue) => {
     setFormOpen(false);
-    setEditingEvent(null);
     setSuccessMessage(
-      isEdit
-        ? `Event "${saved.name}" has been updated.`
-        : `Event "${saved.name}" has been created.`,
+      `Event "${saved.title}" has been created in planning. Add ticket types, then set it to Active to open registration.`,
     );
     try {
       await loadEventsData();
@@ -285,7 +258,7 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
         delete next[event.id];
         return next;
       });
-      setSuccessMessage(`Status of "${event.name}" updated to ${EVENT_STATUS_LABELS[nextStatus]}.`);
+      setSuccessMessage(`Status of "${event.title}" updated to ${EVENT_STATUS_LABELS[nextStatus]}.`);
       await loadEventsData();
       onDataChanged?.();
     } catch (e) {
@@ -357,7 +330,6 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
               }
               onConfirmStatusOpen={() => openStatusConfirmDialog(event)}
               onEditTickets={() => setTicketsEvent(event)}
-              onEditEvent={() => openEditModal(event)}
             />
           ))}
         </div>
@@ -365,7 +337,6 @@ export function AdminEventsTab({ onDataChanged }: AdminEventsTabProps) {
 
       <EventFormModal
         open={formOpen}
-        event={editingEvent}
         venues={venues}
         onClose={closeFormModal}
         onSaved={handleEventSaved}

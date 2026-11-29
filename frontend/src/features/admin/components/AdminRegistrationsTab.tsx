@@ -32,7 +32,7 @@ export function AdminRegistrationsTab({ onDataChanged }: AdminRegistrationsTabPr
 
   const loadData = useCallback(async (signal?: AbortSignal) => {
     const [allRegs, allEvents] = await Promise.all([
-      fetchAllRegistrations(signal),
+      fetchAllRegistrations({}, signal),
       fetchAllEvents(signal),
     ]);
     setRegistrations(allRegs);
@@ -143,7 +143,7 @@ export function AdminRegistrationsTab({ onDataChanged }: AdminRegistrationsTabPr
             <option value="ALL">All events</option>
             {events.map((ev) => (
               <option key={ev.id} value={String(ev.id)}>
-                {ev.name}
+                {ev.title}
               </option>
             ))}
           </select>
