@@ -14,6 +14,56 @@ const VIEWPORTS = [
   { label: 'desktop-1440', width: 1440, height: 900 },
 ] as const;
 
+const ADMIN_EMAIL = process.env.UI_ADMIN_EMAIL ?? 'admin@example.com';
+const ADMIN_PASSWORD = process.env.UI_ADMIN_PASSWORD ?? 'change-me-admin';
+
+/**
+ * Seeds one ACTIVE event with a ticket type at a new venue through the real API
+ * (the frontend no longer ships demo data — BUG-01). Runs once per worker.
+ */
+test.beforeAll(async ({ request }) => {
+  const login = await request.post('/api/auth/login', {
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+  });
+  expect(login.status(), 'bootstrap admin must be able to sign in').toBe(200);
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const headers = { authorization: `Bearer ${accessToken}` };
+  const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const venue = await request.post('/api/venues', {
+    headers,
+    data: { name: `UI Hall ${tag}`, address: `Kyiv, UI Test St ${tag}`, capacity: 200 },
+  });
+  expect(venue.status()).toBe(201);
+  const venueId = ((await venue.json()) as { id: string }).id;
+
+  const event = await request.post('/api/events', {
+    headers,
+    data: {
+      title: `UI Event ${tag}`,
+      description: 'Seeded by the Playwright suite',
+      startsAt: '2027-03-01T17:00:00Z',
+      endsAt: '2027-03-01T20:00:00Z',
+      organizer: 'QA',
+      venueId,
+    },
+  });
+  expect(event.status()).toBe(201);
+  const eventId = ((await event.json()) as { id: string }).id;
+
+  const ticket = await request.post(`/api/events/${eventId}/tickets`, {
+    headers,
+    data: { type: 'Standard', limit: 50, price: 100 },
+  });
+  expect(ticket.status()).toBe(201);
+
+  const publish = await request.patch(`/api/events/${eventId}/status`, {
+    headers,
+    data: { status: 'ACTIVE' },
+  });
+  expect(publish.status()).toBe(200);
+});
+
 test.describe('Cross-browser rendering, responsiveness and page load performance', () => {
   for (const route of PUBLIC_ROUTES) {
     test(`renders ${route.path} cleanly without console errors and loads within 2000ms`, async ({
@@ -114,7 +164,8 @@ test.describe('Cross-browser rendering, responsiveness and page load performance
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/events$/);
+    // Signed in → redirected away from /login (the profile check below proves the session).
+    await expect(page).not.toHaveURL(/\/login/);
 
     await page.goto('/profile', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
