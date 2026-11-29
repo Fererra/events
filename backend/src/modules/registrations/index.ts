@@ -40,6 +40,17 @@ export interface EventRegistrationsChecker {
   hasAnyForEvent(eventId: string): Promise<boolean>;
 }
 
+export interface EventAttendeesReader {
+  /** Users with an ACTIVE registration for the event (e.g. to notify them). */
+  listActiveUserIds(eventId: string): Promise<string[]>;
+}
+
+/** Public cross-module reader used by Notifications (ES-45). */
+export function createEventAttendeesReader(db: DbExecutorProvider): EventAttendeesReader {
+  const repo = new DrizzleRegistrationRepository(db);
+  return { listActiveUserIds: (eventId: string) => repo.listActiveUserIdsByEvent(eventId) };
+}
+
 /** Public cross-module check used by Events before deleting an event (BUG-06). */
 export function createEventRegistrationsChecker(db: DbExecutorProvider): EventRegistrationsChecker {
   const repo = new DrizzleRegistrationRepository(db);

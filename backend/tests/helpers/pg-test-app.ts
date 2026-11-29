@@ -21,7 +21,7 @@ export interface PgTestApp {
  */
 export async function truncateAllTables(db: Database): Promise<void> {
   await db.execute(
-    sql`truncate table registrations, ticket_types, events, venues, event_stats, refresh_tokens, users restart identity cascade`,
+    sql`truncate table notifications, registrations, ticket_types, events, venues, event_stats, refresh_tokens, users restart identity cascade`,
   );
 }
 
