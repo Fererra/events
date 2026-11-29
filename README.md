@@ -89,6 +89,8 @@ npm run dev        # http://localhost:3000/health
 
 Потрібен запущений PostgreSQL (`DATABASE_URL`, за замовчуванням `postgres://events:events@localhost:5432/events`), наприклад `docker compose up -d postgres` з відкритим портом або локальний сервер. Міграції застосовуються автоматично при старті.
 
+**Без PostgreSQL і Docker** (для розробки фронтенду та демо): `npm run dev:pglite` піднімає той самий застосунок на PostgreSQL у процесі (PGlite, дані в пам'яті) зі стартовим адміном `admin@example.com` / `change-me-admin`. Потім `cd ../frontend && npm run dev` — SPA на http://localhost:5173 проксює `/api` на бекенд.
+
 Інші команди: `npm run build`, `npm start`, `npm test`, `npm run test:e2e`, `npm run lint`, `npm run typecheck`, `npm run format`, `npm run db:generate` (нова міграція після зміни `*.schema.ts`).
 
 ## Тести
